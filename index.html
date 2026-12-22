@@ -4662,11 +4662,12 @@ scene.add(toyGroup);
 function makeToyMesh(id) {
   const g = new THREE.Group();
   const mats = [], parts = {};
-  const mat = (color, glow = null, o = {}) => { const m = new THREE.MeshStandardMaterial({ color, roughness: 0.6, flatShading: true, ...o }); mats.push({ m, base: new THREE.Color(color), glow: glow == null ? null : new THREE.Color(glow) }); return m; };
+  const mat = (color, glow = null, o = {}) => { const m = new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...o }); mats.push({ m, base: new THREE.Color(color), glow: glow == null ? null : new THREE.Color(glow) }); return m; };
   const add = (parent, geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = true; o.receiveShadow = true; parent.add(o); return o; };
-  const sph = (r, ws = 12, hs = 8) => new THREE.SphereGeometry(r, ws, hs);
-  const cyl = (r1, r2, h, n = 10) => new THREE.CylinderGeometry(r1, r2, h, n);
-  const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+  // Kugeln fein, Kisten mit Fase; Maße wie vorher
+  const sph = r => new THREE.SphereGeometry(r, 16, 12);
+  const cyl = (r1, r2, h, n = 10) => new THREE.CylinderGeometry(r1, r2, h, Math.max(n, 12));
+  const box = (w, h, d) => roundBox(w, h, d, 0.003, 2);
   const HP = Math.PI / 2;
   if (id === 'flitz') {
     // roter Keil, vier Räder, Aufziehschlüssel am Heck
