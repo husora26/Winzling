@@ -1673,59 +1673,94 @@ const gun = new THREE.Group();
 const GUN_Z = -0.0095;
 
 // ---------------- Gegner ----------------
+// Fusselkörper: glatt und knubbelig. Die Beule hängt nur von der Richtung ab, so bleiben die (doppelten) Eckpunkte zusammen.
 const fuzzGeo = (() => {
-  const g = new THREE.IcosahedronGeometry(1, 3);
-  const p = g.attributes.position;
-  const r = seeded(9);
-  for (let i = 0; i < p.count; i++) { const s = 0.85 + r() * 0.3; p.setXYZ(i, p.getX(i) * s, p.getY(i) * s, p.getZ(i) * s); }
-  g.computeVertexNormals();
+  const g = new THREE.IcosahedronGeometry(1, 4);
+  const p = g.attributes.position, n = g.attributes.normal, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).normalize();
+    n.setXYZ(i, v.x, v.y, v.z);
+    v.multiplyScalar(1 + 0.07 * Math.sin(v.x * 7 + 1) * Math.sin(v.y * 6 + 2) + 0.05 * Math.sin(v.z * 9 + v.x * 4));
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
   return g;
 })();
+// Haarkleid: 220 dreiseitige Spitzbüschel, Vertexfarbe vom dunklen Fuß zur hellen Spitze; Normalen nach außen für weiches Licht
 const hairGeo = (() => {
-  const pts = []; const r = seeded(13);
-  for (let i = 0; i < 160; i++) {
-    const d = new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize();
-    pts.push(d.clone().multiplyScalar(0.8), d.clone().multiplyScalar(1.25 + r() * 0.35).add(new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(0.3)));
+  const r = seeded(13), pos = [], nor = [], col = [];
+  const c0 = new THREE.Color('#5b5365'), c1 = new THREE.Color('#d9d2e2');
+  const d = new THREE.Vector3(), u = new THREE.Vector3(), w = new THREE.Vector3(), tip = new THREE.Vector3();
+  for (let i = 0; i < 220; i++) {
+    d.set(r() - 0.5, r() - 0.5, r() - 0.5).normalize();
+    if (d.z < -0.72 && d.y > -0.1 && Math.abs(d.x) < 0.65) d.z = -d.z;   // Gesicht frei lassen
+    u.set(d.y, d.z, d.x).cross(d).normalize(); w.crossVectors(d, u);
+    tip.set(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(0.62).addScaledVector(d, 0.9 + 0.45 + r() * 0.35);
+    tip.y -= 0.14;   // leicht hängend, wirkt weicher als Stacheln
+    const base = [0, 1, 2].map(k => new THREE.Vector3().addScaledVector(d, 0.9).addScaledVector(u, 0.06 * Math.cos(k * 2.094)).addScaledVector(w, 0.06 * Math.sin(k * 2.094)));
+    for (let k = 0; k < 3; k++) for (const [v, c] of [[base[k], c0], [base[(k + 1) % 3], c0], [tip, c1]]) { pos.push(v.x, v.y, v.z); nor.push(d.x, d.y, d.z); col.push(c.r, c.g, c.b); }
   }
-  return new THREE.BufferGeometry().setFromPoints(pts);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
 })();
-// Geometrien und die schwarzen Pupillen sind für alle Gegner gemeinsam; Materialien mit Treffer-Blitz hat jeder Gegner selbst.
-const eyeGeo = new THREE.SphereGeometry(0.28, 12, 8);
-const pupilGeo = new THREE.SphereGeometry(0.13, 8, 6);
-const eyeBlack = new THREE.MeshBasicMaterial({ color: 0x111111 });
-const mitesBodyGeo = new THREE.SphereGeometry(1, 16, 12);
-const miteLegsGeo = (() => {
-  const pts = [];
-  for (let s = -1; s <= 1; s += 2) for (let i = 0; i < 4; i++) {
-    const z = -0.6 + i * 0.4;
-    pts.push(new THREE.Vector3(s * 0.6, 0, z), new THREE.Vector3(s * 1.3, 0.3, z * 1.2), new THREE.Vector3(s * 1.3, 0.3, z * 1.2), new THREE.Vector3(s * 1.7, -0.9, z * 1.4));
+const hairMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide });
+// Geometrien, Haar-, Bein- und Pupillen-Material sind für alle Gegner gemeinsam; Materialien mit Treffer-Blitz hat jeder Gegner selbst.
+// Augen: beide Augäpfel ein Mesh; Pupillen, Glanzpunkte und Lider ein zweites (Vertexfarben).
+const eyeAt = (geo, s) => geo.translate(s * 0.33, 0.35, -0.82);
+const eyesGeo = mergeGeometries([-1, 1].map(s => eyeAt(new THREE.SphereGeometry(0.28, 12, 8), s)));
+const faceGeos = {};
+for (const [kind, lidColor, roll, pitch, lid] of [['fussel', '#776c86', 0, -0.35, 0.36], ['milbe', '#4a1512', 0.6, -0.4, 0.29]]) {   // Schlupflid / Zornlid
+  const parts = [];
+  for (const s of [-1, 1]) {
+    parts.push(tint(eyeAt(new THREE.SphereGeometry(0.13, 10, 8).translate(-s * 0.015, -0.02, -0.19), s), '#141012'));
+    parts.push(tint(eyeAt(new THREE.SphereGeometry(0.04, 8, 6).translate(0.035 - s * 0.015, 0.035, -0.315), s), '#ffffff'));
+    parts.push(tint(eyeAt(new THREE.SphereGeometry(0.305, 14, 6, 0, Math.PI * 2, 0, Math.PI * lid).rotateX(pitch).rotateZ(s * roll), s), lidColor));
   }
-  return new THREE.BufferGeometry().setFromPoints(pts);
+  faceGeos[kind] = mergeGeometries(parts);
+  parts.forEach(g => g.dispose());
+}
+const faceMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, side: THREE.DoubleSide });
+// Milbe: Körper mit Verlauf nach unten dunkler, Beine als dreiseitige Röhren
+const mitesBodyGeo = (() => {
+  const g = new THREE.SphereGeometry(1, 20, 14), p = g.attributes.position, col = [];
+  const top = new THREE.Color('#b5473c'), bot = new THREE.Color('#6e2620'), c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) { c.copy(bot).lerp(top, THREE.MathUtils.smoothstep(p.getY(i), -0.7, 0.5)); col.push(c.r, c.g, c.b); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
+})();
+const miteLegsGeo = (() => {
+  const parts = [], up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion();
+  const seg = (a, b) => {
+    const d = b.clone().sub(a), len = d.length();
+    q.setFromUnitVectors(up, d.normalize());
+    parts.push(new THREE.CylinderGeometry(0.075, 0.09, len + 0.05, 3).applyQuaternion(q).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2));
+  };
+  for (let s = -1; s <= 1; s += 2) for (let i = 0; i < 4; i++) {
+    const z = -0.6 + i * 0.4, a = new THREE.Vector3(s * 0.6, 0, z), b = new THREE.Vector3(s * 1.3, 0.3, z * 1.2), c = new THREE.Vector3(s * 1.7, -0.9, z * 1.4);
+    seg(a, b); seg(b, c);
+  }
+  const g = mergeGeometries(parts);
+  parts.forEach(x => x.dispose());
+  return g;
 })();
 const eyeWhiteProto = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
-const legMat = new THREE.LineBasicMaterial({ color: 0x3a1512 });
-const hairMat = new THREE.LineBasicMaterial({ color: 0xb6aebf });
+const legMat = new THREE.MeshStandardMaterial({ color: 0x3a1512, roughness: 0.5 });
 
 function makeEnemyMesh(kind) {
   const g = new THREE.Group();
   g.userData.ownMaterials = [];
   const own = m => (g.userData.ownMaterials.push(m), m);
   if (kind === 'fussel') {
-    const body = new THREE.Mesh(fuzzGeo, own(new THREE.MeshStandardMaterial({ color: 0xffffff, map: fuzzTex, roughness: 1, flatShading: true })));
-    g.add(body, new THREE.LineSegments(hairGeo, hairMat));
+    const body = new THREE.Mesh(fuzzGeo, own(new THREE.MeshStandardMaterial({ color: 0x9a8fa6, roughness: 1 })));
+    g.add(body, new THREE.Mesh(hairGeo, hairMat));
   } else {
-    const body = new THREE.Mesh(mitesBodyGeo, own(new THREE.MeshStandardMaterial({ color: 0xc0473d, roughness: 0.4 })));
+    const body = new THREE.Mesh(mitesBodyGeo, own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3 })));
     body.scale.set(0.9, 0.7, 1.2);
-    g.add(body, new THREE.LineSegments(miteLegsGeo, legMat));
+    g.add(body, new THREE.Mesh(miteLegsGeo, legMat));
   }
-  const eyeMat = own(eyeWhiteProto.clone());   // eigenes Material, damit nur dieser Gegner blitzt
-  for (const s of [-1, 1]) {
-    const e = new THREE.Mesh(eyeGeo, eyeMat);
-    e.position.set(s * 0.33, 0.35, -0.82);
-    const pu = new THREE.Mesh(pupilGeo, eyeBlack);
-    pu.position.set(0, 0, -0.2); e.add(pu);
-    g.add(e);
-  }
+  g.add(new THREE.Mesh(eyesGeo, own(eyeWhiteProto.clone())), new THREE.Mesh(faceGeos[kind], faceMat));   // eigene Materialien, damit nur dieser Gegner blitzt
   g.userData.flashMats = g.userData.ownMaterials;
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   return g;
@@ -3042,9 +3077,9 @@ function makeObjectiveMesh(o) {
     g.add(p.core, p.glow);
     g.position.set(o.pos.x, o.pos.y + 0.0065, o.pos.z);
   } else if (o.type === 'nest') {
-    p.mat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: fuzzTex, roughness: 1, flatShading: true, emissive: 0x000000 });
+    p.mat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: fuzzTex, roughness: 1, emissive: 0x000000 });
     p.core = new THREE.Mesh(fuzzGeo, p.mat); p.core.scale.setScalar(0.012); p.core.castShadow = true;
-    const hairs = new THREE.LineSegments(hairGeo, hairMat); hairs.scale.setScalar(0.012);
+    const hairs = new THREE.Mesh(hairGeo, hairMat); hairs.scale.setScalar(0.012);
     p.glow = glowSprite(0xc04050, 0.05, 0.35);
     g.add(p.core, hairs, p.glow);
     p.hairs = hairs;
