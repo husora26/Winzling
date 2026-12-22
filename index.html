@@ -1823,23 +1823,49 @@ function findWalkable(center, minR, maxR, yRange = [-0.8, 0.4], radius = P.radiu
 
 
 // ---------------- Effekte ----------------
+// Leuchtspur: 8 wiederverwendete dreiseitige Stäbe; dazu ein kurzer Mündungsblitz
+const tracerGeo = new THREE.CylinderGeometry(0.000125, 0.000125, 1, 3, 1, true).rotateX(Math.PI / 2);   // Länge 1 längs z
+const tracers = [];
+let tracerNext = 0, muzzleFlash = null;
 function addTracer(from, to) {
-  const g = new THREE.BufferGeometry().setFromPoints([from, to]);
-  const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xfff1b0, transparent: true, opacity: 0.9 }));
-  scene.add(l);
-  effects.push({ obj: l, life: 0.06, max: 0.06, kind: 'fade' });
+  const t = tracers[tracerNext] || (tracers[tracerNext] = new THREE.Mesh(tracerGeo, new THREE.MeshBasicMaterial({ color: 0xfff1b0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
+  tracerNext = (tracerNext + 1) % 8;
+  const old = effects.findIndex(f => f.obj === t);
+  if (old >= 0) effects.splice(old, 1);
+  t.position.copy(from).add(to).multiplyScalar(0.5); t.lookAt(to); t.scale.set(1, 1, from.distanceTo(to));
+  scene.add(t);
+  effects.push({ obj: t, life: 0.09, max: 0.09, kind: 'tracer', from: from.clone(), to: to.clone() });
+  muzzleFlash || (muzzleFlash = glowSprite(0xfff1b0, 0.0032));
+  const oldF = effects.findIndex(f => f.obj === muzzleFlash);
+  if (oldF >= 0) effects.splice(oldF, 1);
+  muzzleFlash.position.copy(from);
+  scene.add(muzzleFlash);
+  effects.push({ obj: muzzleFlash, life: 0.04, max: 0.04, kind: 'flash' });
 }
 function addPuff(at, color, n = 14, size = 0.0012, speed = 0.06) {
-  const geo = new THREE.BufferGeometry();
-  const p = new Float32Array(n * 3), v = [];
+  if (GFX.level === 'schnell') n = Math.ceil(n / 2);
+  const geo = new THREE.BufferGeometry(), base = new THREE.Color(color);
+  const p = new Float32Array(n * 3), col = new Float32Array(n * 3), v = [];
   for (let i = 0; i < n; i++) {
     p.set([at.x, at.y, at.z], i * 3);
+    const f = rand(0.88, 1.12);
+    col.set([base.r * f, base.g * f, base.b * f], i * 3);
     v.push(new THREE.Vector3(rand(-1, 1), rand(-0.2, 1.2), rand(-1, 1)).normalize().multiplyScalar(speed * rand(0.4, 1)));
   }
   geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
-  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color, size, transparent: true, opacity: 1 }));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: size * 1.7, map: softDot, vertexColors: true, transparent: true, opacity: 1, depthWrite: false }));
   scene.add(pts);
   effects.push({ obj: pts, life: 0.6, max: 0.6, kind: 'puff', v });
+}
+// Einschlag: kurzer Ring, zur Kamera gedreht, und 6 Funken
+const impactGeo = new THREE.RingGeometry(0.75, 1, 20);
+function addImpact(at, color) {
+  const ring = new THREE.Mesh(impactGeo, new THREE.MeshBasicMaterial({ color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  ring.position.copy(at); ring.quaternion.copy(playCam.quaternion); ring.scale.setScalar(0.0004);
+  scene.add(ring);
+  effects.push({ obj: ring, life: 0.25, max: 0.25, kind: 'ring' });
+  addPuff(at, color, 6, 0.0007, 0.09);
 }
 
 // ---------------- Ton ----------------
@@ -2659,6 +2685,12 @@ function stepEffects(dt) {
     f.life -= dt;
     const k = Math.max(0, f.life / f.max);
     f.obj.material.opacity = k;
+    if (f.kind === 'tracer') {
+      // Das hintere Ende läuft dem Ziel nach: die Spur wird von der Mündung her kürzer
+      const t = 1 - k, len = f.from.distanceTo(f.to) * Math.max(0.001, 1 - t * t);
+      f.obj.scale.z = len; f.obj.position.copy(f.from).sub(f.to).setLength(len / 2).add(f.to);
+      f.obj.material.opacity = 0.9 * Math.sqrt(k);
+    } else if (f.kind === 'ring') f.obj.scale.setScalar(0.0004 + 0.0022 * (1 - k));
     if (f.kind === 'puff') {
       const p = f.obj.geometry.attributes.position;
       for (let i = 0; i < f.v.length; i++) {
@@ -2667,7 +2699,11 @@ function stepEffects(dt) {
       }
       p.needsUpdate = true;
     }
-    if (f.life <= 0) { scene.remove(f.obj); f.obj.geometry.dispose(); f.obj.material.dispose(); effects.splice(effects.indexOf(f), 1); }
+    if (f.life <= 0) {
+      scene.remove(f.obj); effects.splice(effects.indexOf(f), 1);
+      if (f.kind === 'ring') f.obj.material.dispose();
+      else if (f.kind !== 'tracer' && f.kind !== 'flash') { f.obj.geometry.dispose(); f.obj.material.dispose(); }   // gepoolte Spuren und der Blitz bleiben
+    }
   }
 }
 
@@ -2954,17 +2990,17 @@ function tryFire() {
     target.hp--; target.flash = 0.12; sfx.hit(); target.alarm = 6;
     target.vel.x += dir.x * 0.15; target.vel.z += dir.z * 0.15; target.vel.y += 0.25; target.onGround = false;
     hitMark();
-    addPuff(end, target.kind === 'fussel' ? 0xcfc8d6 : 0xe86a6a, 8, 0.0008, 0.04);
+    addImpact(end, target.kind === 'fussel' ? 0xcfc8d6 : 0xe86a6a);
     if (target.hp <= 0) killEnemy(target, 'spieler');
   } else if (toy) {
-    hitMark(); addPuff(end, 0x7fd87f, 8, 0.0008, 0.04);
+    hitMark(); addImpact(end, 0x7fd87f);
     damageBoss(toy, 1);
   } else if (nest) {
     sfx.hit(); hitMark();
-    addPuff(end, 0xcfc8d6, 8, 0.0008, 0.04);
+    addImpact(end, 0xcfc8d6);
     damageNest(nest, 1);
   } else if (res.wall) {
-    addPuff(end, 0xfff1b0, 6, 0.0006, 0.03);
+    addImpact(end, 0xfff1b0);
   }
 }
 
@@ -3065,16 +3101,19 @@ function glowSprite(color, size, opacity = 1) {
   s.scale.setScalar(size);
   return s;
 }
-const octaGeo = new THREE.OctahedronGeometry(0.0028);
+const octaGeo = new THREE.OctahedronGeometry(0.0028).scale(1, 1.5, 1);   // gestreckter Kristall
+const poolGeo = new THREE.PlaneGeometry(0.018, 0.018).rotateX(-Math.PI / 2);
 const earGeo = new THREE.SphereGeometry(0.0022, 12, 8), ringGeoSm = new THREE.TorusGeometry(0.0032, 0.0006, 6, 16);
 function makeObjectiveMesh(o) {
   const g = new THREE.Group();
   g.userData.parts = {};
   const p = g.userData.parts;
   if (o.type === 'splitter') {
-    p.core = new THREE.Mesh(octaGeo, new THREE.MeshStandardMaterial({ color: 0xffd35a, emissive: 0xffa820, emissiveIntensity: 1.8, roughness: 0.2, metalness: 0.3, flatShading: true }));
+    p.core = new THREE.Mesh(octaGeo, new THREE.MeshStandardMaterial({ color: 0xffd35a, emissive: 0xffa820, emissiveIntensity: 0.6, roughness: 0.12, metalness: 0.6, flatShading: true }));
     p.glow = glowSprite(0xffc34a, 0.016);
-    g.add(p.core, p.glow);
+    p.pool = new THREE.Mesh(poolGeo, new THREE.MeshBasicMaterial({ map: softDot, color: 0xffb428, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }));
+    p.pool.position.y = -0.0062;   // 0,3 mm über der Fläche
+    g.add(p.core, p.glow, p.pool);
     g.position.set(o.pos.x, o.pos.y + 0.0065, o.pos.z);
   } else if (o.type === 'nest') {
     p.mat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: fuzzTex, roughness: 1, emissive: 0x000000 });
@@ -3273,6 +3312,7 @@ function stepObjectives(dt) {
     if (o.type === 'splitter') {
       p.core.rotation.y += dt * 2.2; p.core.rotation.x = 0.4;
       m.position.y = o.pos.y + 0.0065 + Math.sin(t * 2 + o.pos.x * 7) * 0.0006;
+      p.pool.position.y = o.pos.y + 0.0003 - m.position.y;   // die Pfütze bleibt liegen, während der Kristall schwebt
       p.glow.material.opacity = 0.65 + 0.35 * Math.sin(t * 9 + o.pos.z * 13) * Math.sin(t * 5.3 + o.pos.x * 3);
     } else if (o.type === 'nest') {
       const k = 1 + 0.08 * Math.sin(t * 5 + o.pos.x * 3);
