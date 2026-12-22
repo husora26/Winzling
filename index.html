@@ -3706,21 +3706,45 @@ const fmesh = (g, m, x = 0, y = 0, z = 0, parent = null) => { const o = new THRE
 const fjoint = (parent, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x * CM, y * CM, z * CM); parent.add(g); return g; };
 const fmat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, metalness: 0, ...o });
 
-// Nadelschleuder (Modell in Metern, wie die Ego-Waffe)
+// Nadelschleuder (Modell in Metern, wie die Ego-Waffe): Wäscheklammer mit Nähnadel als Lauf, Griff ein Bleistiftstummel.
+// Zwei Meshes (Holz, Metall), Farben als Vertexfarben; die Geometrien teilen sich Ego-Waffe und Figuren.
+var slingGeos;   // var: die Ego-Waffe ruft makeSling() schon weiter oben auf
+function makeSlingGeos() {
+  const holz = [], metall = [];
+  const put = (list, geo, hex, x, y, z, rx = 0, ry = 0, rz = 0) => {
+    const g = tint(geo, hex);
+    g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1)));
+    list.push(g);
+  };
+  const rod = (r0, r1, len, seg = 8) => new THREE.CylinderGeometry(r0, r1, len, seg).rotateX(-Math.PI / 2);   // liegt längs z, r0 vorn
+  // Klammerschenkel: vorn klemmen sie die Nadel, hinten spreizen sie sich
+  put(holz, roundBox(0.002, 0.0011, 0.0075, 0.0003), '#d9b98a', 0, 0.00132, 0.0006, -0.06);
+  put(holz, roundBox(0.002, 0.0011, 0.0075, 0.0003), '#c9a572', 0, -0.00032, 0.0006, 0.06);
+  // rotes Gummiband um beide Schenkel
+  put(holz, roundBox(0.0024, 0.003, 0.0007, 0.0003), '#c94f3f', 0, 0.0005, -0.0019);
+  put(holz, roundBox(0.0024, 0.0031, 0.0004, 0.0002), '#a93d31', 0, 0.0005, -0.0011);
+  // Griff: Bleistiftstummel (Sechskant) mit Zwinge und Radiergummi
+  const G = -0.3, gy = y => [0, y, 0.0022 + (y + 0.0024) * G];
+  put(holz, new THREE.CylinderGeometry(0.0008, 0.0008, 0.0044, 6), '#f5b82e', ...gy(-0.0025), G);
+  put(metall, new THREE.CylinderGeometry(0.00086, 0.00086, 0.0007, 10), '#b8bcc2', ...gy(-0.005), G);
+  put(holz, new THREE.CylinderGeometry(0.0008, 0.00072, 0.0008, 10), '#e86a6a', ...gy(-0.00571), G);
+  // Nähnadel: Spitze an der Mündung (0, 0.0005, -0.0085), Öhr hinten
+  put(metall, rod(0.00023, 0.00023, 0.0046), '#ffffff', 0, 0.0005, -0.0051);
+  put(metall, rod(0.00001, 0.00023, 0.0011), '#ffffff', 0, 0.0005, -0.00795);
+  put(metall, new THREE.TorusGeometry(0.0003, 0.0001, 5, 10).scale(1, 1.6, 1).rotateY(Math.PI / 2), '#e8ecf2', 0, 0.0005, -0.003, Math.PI / 2);
+  // Drahtfeder zwischen den Schenkeln, seitlich sichtbar
+  for (const x of [-0.00115, 0.00115]) put(metall, new THREE.TorusGeometry(0.0006, 0.00012, 5, 12), '#9aa0a8', x, 0.0005, 0.0006, 0, Math.PI / 2);
+  put(metall, rod(0.00012, 0.00012, 0.0036, 5), '#9aa0a8', 0.00115, 0.0011, 0.0022, -0.06);
+  // Büroklammer als Kimme
+  const clip = new THREE.CatmullRomCurve3([[-0.0006, 0, 0.0009], [-0.0006, 0.0009, 0], [0, 0.00055, 0], [0.0006, 0.0009, 0], [0.0006, 0, 0.0009]].map(v => new THREE.Vector3(...v)), false, 'catmullrom', 0.2);
+  put(metall, new THREE.TubeGeometry(clip, 20, 0.00011, 5), '#c4c9d0', 0, 0.0018, 0.0026);
+  const merge = list => { const g = mergeGeometries(list, false); list.forEach(x => x.dispose()); return g; };
+  return [merge(holz), merge(metall)];
+}
 function makeSling() {
+  slingGeos || (slingGeos = makeSlingGeos());
   const g = new THREE.Group();
-  const orange = new THREE.MeshStandardMaterial({ color: 0xf5b82e, roughness: 0.45 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x2b2622, roughness: 0.5, metalness: 0.3 });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.0022, 0.0026, 0.008), dark);
-  const rail = new THREE.Mesh(new THREE.BoxGeometry(0.0008, 0.0004, 0.006), orange); rail.position.set(0, 0.0015, -0.0003);
-  const band = new THREE.Mesh(new THREE.BoxGeometry(0.0024, 0.0028, 0.0008), orange); band.position.set(0, 0, -0.0025);
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.0005, 0.0006, 0.005, 10), dark); barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 0.0005, -0.006);
-  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.0016, 0.004, 0.002), dark); grip.position.set(0, -0.0024, 0.0022); grip.rotation.x = -0.3;
-  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.0004, 8, 6), new THREE.MeshBasicMaterial({ color: 0xf5b82e })); tip.position.set(0, 0.0005, -0.0085);
-  g.add(body, rail, band, barrel, grip, tip);
-  tip.material = orange;   // winziger Punkt: gleiches Material wie die Schiene, damit alles in zwei Meshes passt
-  g.updateMatrixWorld(true);
-  mergeInto(g, [body, barrel, grip]); mergeInto(g, [rail, band, tip]);
+  g.add(new THREE.Mesh(slingGeos[0], MATK.holz), new THREE.Mesh(slingGeos[1], MATK.metall));
   return g;
 }
 
