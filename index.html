@@ -898,6 +898,7 @@ import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { MeshBVH, computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 
@@ -1064,6 +1065,39 @@ function letterTex(ch, bg) {
 
 // ---------------- Zimmer-Bausteine (Hülle, Möbel, Licht) ----------------
 const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0, ...o });
+
+// ---------------- Grafik-Kit (Schnittstelle, siehe docs/SPEC-grafik.md §1) ----------------
+const GFXU = { uDetail: { value: 1 } };
+// Quader mit Fase, zentriert, Außenmaße wie BoxGeometry(w, h, d), nicht indiziert
+function roundBox(w, h, d, r = 0.004, seg = 2) {
+  const g = new RoundedBoxGeometry(w, h, d, seg, Math.min(r, 0.25 * Math.min(w, h, d)));
+  return g.index ? g.toNonIndexed() : g;
+}
+// Vertexfarbe setzen; shade = { y0, y1, k }: unterhalb y0 um k dunkler, linear bis y1
+function tint(geo, hex, shade = null) {
+  const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position, c = new THREE.Color(hex), a = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const f = shade ? 1 - shade.k * (1 - THREE.MathUtils.clamp((p.getY(i) - shade.y0) / (shade.y1 - shade.y0), 0, 1)) : 1;
+    a.set([c.r * f, c.g * f, c.b * f], i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+  return g;
+}
+const MATK = {
+  matt: M(0xffffff, { vertexColors: true, roughness: 0.8 }),
+  holz: M(0xffffff, { vertexColors: true, roughness: 0.55 }),
+  stoff: M(0xffffff, { vertexColors: true, roughness: 1 }),
+  metall: M(0xffffff, { vertexColors: true, roughness: 0.35, metalness: 0.85 }),
+};
+function getRoomEnv() { return null; }
+const softDot = (() => {
+  const t = canvasTex(64, 64, g => {
+    const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(0.35, 'rgba(255,255,255,.75)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+  });
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  return t;
+})();
 const ROOM0 = { W: 4, D: 3.5, H: 2.5 };   // Maße des Demo-Zimmers: Die Möbel sind dafür gebaut und werden für andere Räume skaliert und an Ecken verankert
 
 // Verankerung der Möbelgruppen: Ecke im Demo-Zimmer (x, z) und dieselbe Ecke im echten Zimmer. Möbel und Spielsachen nutzen dieselbe Transformation.
