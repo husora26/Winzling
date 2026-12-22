@@ -3693,8 +3693,13 @@ let avatarLook = sanitizeLook(lsGet('winzling.avatar'));
 const CM = 0.01;
 const figGeoCache = {};
 const gcache = (k, f) => figGeoCache[k] || (figGeoCache[k] = f());
-const gCap = (r, len) => gcache(`cap${r}_${len}`, () => new THREE.CapsuleGeometry(r * CM, len * CM, 2, 8));
-const gSph = (r, w = 12, h = 8) => gcache(`sph${r}_${w}_${h}`, () => new THREE.SphereGeometry(r * CM, w, h));
+// Kapsel als Drehkörper: 4 Kappen-, 12 Umfangssegmente (CapsuleGeometry unterteilt auch die Geraden und kostet doppelt so viele Dreiecke)
+const gCap = (r, len) => gcache(`kap${r}_${len}`, () => {
+  const pts = [];
+  for (let i = 0; i <= 8; i++) { const a = (i <= 4 ? i - 4 : i - 4) * Math.PI / 8, y = (i <= 4 ? -len / 2 : len / 2); pts.push(new THREE.Vector2(Math.cos(a) * r * CM, (y + Math.sin(a) * r) * CM)); if (i === 4) pts.push(new THREE.Vector2(r * CM, len / 2 * CM)); }
+  return new THREE.LatheGeometry(pts, 12);
+});
+const gSph = (r, w = 16, h = 10) => gcache(`sph${r}_${w}_${h}`, () => new THREE.SphereGeometry(r * CM, w, h));
 const gCyl = (r0, r1, len, seg = 8, open = false) => gcache(`cyl${r0}_${r1}_${len}_${seg}_${open}`, () => new THREE.CylinderGeometry(r0 * CM, r1 * CM, len * CM, seg, 1, open));
 const gLathe = (key, pts, seg = 12) => gcache('lathe' + key, () => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0] * CM, p[1] * CM)), seg));
 const fmesh = (g, m, x = 0, y = 0, z = 0, parent = null) => { const o = new THREE.Mesh(g, m); o.position.set(x * CM, y * CM, z * CM); o.castShadow = true; if (parent) parent.add(o); return o; };
@@ -3801,8 +3806,8 @@ function buildFigure(opts = {}) {
   const neck = fjoint(chest, 0, 0.22, 0);
   fmesh(gCyl(0.075, 0.085, 0.14, 8), m.skin, 0, 0.0, 0, neck);
   const headS = fjoint(neck, 0, 0.30, 0);          // Kopf-Gruppe (Skalierung normal/groß)
-  const headMeshes = [fmesh(gSph(0.28, 16, 12), m.skin, 0, 0, 0, headS)];
-  for (const s of [-1, 1]) headMeshes.push(fmesh(gSph(0.06, 8, 6), m.skin, s * 0.285, -0.01, 0.01, headS));
+  const headMeshes = [fmesh(gSph(0.28, 16, 10), m.skin, 0, 0, 0, headS)];
+  for (const s of [-1, 1]) headMeshes.push(fmesh(gSph(0.06, 10, 8), m.skin, s * 0.285, -0.01, 0.01, headS));
   const faceGeo = gcache('face', () => new THREE.SphereGeometry(0.2845 * CM, 14, 8, Math.PI * 1.5 - 0.95, 1.9, Math.PI / 2 - 0.75, 1.5));
   const face = new THREE.Mesh(faceGeo, m.face); face.renderOrder = 2; headS.add(face);
   // Brille
@@ -3820,39 +3825,42 @@ function buildFigure(opts = {}) {
   const braid = fjoint(hairG.zopf, 0, 0.0, 0.27);
   { const curve = new THREE.CatmullRomCurve3([[0, 0.02, 0], [0, -0.1, 0.05], [0.01, -0.24, 0.07], [0, -0.38, 0.06], [0, -0.5, 0.04]].map(p => new THREE.Vector3(p[0] * CM, p[1] * CM, p[2] * CM)));
     fmesh(gcache('braid', () => new THREE.TubeGeometry(curve, 10, 0.055 * CM, 6)), m.hair, 0, 0, 0, braid);
-    fmesh(gSph(0.075, 8, 6), m.hair, 0, -0.5, 0.04, braid); }
+    fmesh(gSph(0.075, 10, 8), m.hair, 0, -0.5, 0.04, braid); }
   hairG.locken = fjoint(headS);
-  for (const [x, y, z, r] of [[0, 0.3, 0.0, 0.13], [-0.17, 0.25, -0.02, 0.12], [0.17, 0.25, -0.02, 0.12], [-0.25, 0.13, 0.05, 0.11], [0.25, 0.13, 0.05, 0.11], [0, 0.22, 0.2, 0.13], [0, 0.1, 0.27, 0.12]]) fmesh(gSph(r, 8, 6), m.hair, x, y, z, hairG.locken);
+  for (const [x, y, z, r] of [[0, 0.3, 0.0, 0.13], [-0.17, 0.25, -0.02, 0.12], [0.17, 0.25, -0.02, 0.12], [-0.25, 0.13, 0.05, 0.11], [0.25, 0.13, 0.05, 0.11], [0, 0.22, 0.2, 0.13], [0, 0.1, 0.27, 0.12]]) fmesh(gSph(r, 9, 6), m.hair, x, y, z, hairG.locken);
   hairG.pilz = fjoint(headS); fmesh(gLathe('pilz', [[0.01, 0.325], [0.14, 0.315], [0.25, 0.27], [0.31, 0.19], [0.325, 0.11]], 14), m.hair, 0, 0, 0, hairG.pilz);
   hairG.muetze = fjoint(headS); fmesh(gLathe('muetze', [[0.01, 0.37], [0.17, 0.36], [0.27, 0.3], [0.315, 0.2], [0.32, 0.13]], 14), m.hair, 0, 0, 0, hairG.muetze);
   fmesh(gcache('torusM', () => new THREE.TorusGeometry(0.32 * CM, 0.045 * CM, 6, 16)), m.hair, 0, 0.15, 0, hairG.muetze).rotation.x = Math.PI / 2;
-  fmesh(gSph(0.1, 8, 6), m.hair, 0, 0.4, 0, hairG.muetze);
+  fmesh(gSph(0.1, 12, 8), m.hair, 0, 0.4, 0, hairG.muetze);
   // Arme
   const arm = (s) => {
     const sh = fjoint(chest, s * 0.34, 0.16, 0);
-    fmesh(gSph(0.105, 8, 6), m.top, 0, 0, 0, sh);                         // 0: Schultermuffe
-    const up = fmesh(gCap(0.09, 0.12), m.skin, 0, -0.14, 0, sh);
-    const sleeveS = fmesh(gCyl(0.1, 0.105, 0.2, 8), m.top, 0, -0.1, 0, sh);
+    fmesh(gSph(0.11, 10, 6), m.top, 0, 0, 0, sh);                         // 0: Schultermuffe
+    const up = fmesh(gCap(0.09, 0.16), m.skin, 0, -0.14, 0, sh);
+    const sleeveS = fmesh(gCyl(0.1, 0.103, 0.2, 12), m.top, 0, -0.1, 0, sh);
     const el = fjoint(sh, 0, -0.28, 0);
-    const fore = fmesh(gCap(0.08, 0.1), m.skin, 0, -0.12, 0, el);
-    const sleeveL = fmesh(gCyl(0.1, 0.09, 0.22, 8), m.top, 0, -0.1, 0, el);
+    const fore = fmesh(gCap(0.085, 0.14), m.skin, 0, -0.1, 0, el);
+    const elbow = fmesh(gSph(0.09, 10, 6), m.skin, 0, 0, 0, el);          // Gelenkkugel, wird mit dem Unterarm verschmolzen
+    const sleeveL = fmesh(gCyl(0.098, 0.09, 0.22, 12), m.top, 0, -0.1, 0, el);
     const hand = fjoint(el, 0, -0.26, 0);
-    fmesh(gSph(0.115, 8, 6), m.skin, 0, -0.08, 0, hand);
+    fmesh(gSph(0.115, 10, 6), m.skin, 0, -0.08, 0, hand);
     fmesh(gSph(0.05, 6, 4), m.skin, s * -0.09, -0.07, -0.07, hand);
-    return { sh, up, sleeveS, el, fore, sleeveL, hand, cap: sh.children[0] };
+    return { sh, up, sleeveS, el, fore, elbow, sleeveL, hand, cap: sh.children[0] };
   };
   const aL = arm(-1), aR = arm(1);
   // Beine
   const leg = (s) => {
     const l = fjoint(hips, s * 0.14, 0, 0);
-    const thigh = fmesh(gCap(0.115, 0.17), m.bottom, 0, -0.2, 0, l);
-    const balloon = fmesh(gSph(0.19, 10, 8), m.bottom, 0, -0.2, 0, l); balloon.scale.set(1, 0.85, 1); balloon.visible = false;
+    const thigh = fmesh(gCap(0.115, 0.22), m.bottom, 0, -0.19, 0, l);
+    const balloon = fmesh(gSph(0.19, 12, 8), m.bottom, 0, -0.2, 0, l); balloon.scale.set(1, 0.85, 1); balloon.visible = false;
     const kn = fjoint(l, 0, -0.4, 0);
-    const shin = fmesh(gCap(0.095, 0.13), m.bottom, 0, -0.16, 0, kn);
+    const shinC = fmesh(gCap(0.1, 0.19), m.bottom, 0, -0.135, 0, kn);
+    const knee = fmesh(gSph(0.105, 12, 6), m.bottom, 0, 0, 0, kn);
+    const shin = mergeInto(kn, [shinC, knee]);
     const ank = fjoint(kn, 0, -0.32, 0);
-    const foot = fmesh(gSph(0.1, 10, 6), m.shoe, 0, -0.03, -0.05, ank); foot.scale.set(1.12, 0.55, 1.85);
-    const shaft = fmesh(gCyl(0.108, 0.11, 0.17, 8), m.shoe, 0, 0.0, 0, ank);
-    const sole = fmesh(gcache('sole', () => new THREE.BoxGeometry(0.235 * CM, 0.035 * CM, 0.4 * CM)), m.sole, 0, -0.082, -0.06, ank);
+    const foot = fmesh(gSph(0.1, 12, 8), m.shoe, 0, -0.03, -0.05, ank); foot.scale.set(1.12, 0.55, 1.85);
+    const shaft = fmesh(gCyl(0.108, 0.11, 0.17, 12), m.shoe, 0, 0.0, 0, ank);
+    const sole = fmesh(gSph(0.102, 10, 4), m.sole, 0, -0.07, -0.052, ank); sole.scale.set(1.18, 0.24, 1.9);
     return { l, thigh, balloon, kn, shin, ank, foot, shaft, sole };
   };
   const lL = leg(-1), lR = leg(1);
@@ -3901,9 +3909,16 @@ function buildFigure(opts = {}) {
   root.updateMatrixWorld(true);
   mergeInto(headS, headMeshes);
   for (const a of [aL, aR]) {
-    const skinParts = [a.fore, ...a.hand.children.filter(o => o.isMesh)];
+    const skinParts = [a.fore, a.elbow, ...a.hand.children.filter(o => o.isMesh)];
     a.fore = mergeInto(a.el, skinParts);
     a.cap = a.sleeveS = mergeInto(a.sh, [a.cap, a.sleeveS]);
+    // Kurz- und Langarm als zwei Geometrien im selben Mesh: lang reicht über den ganzen Oberarm bis um den Ellbogen
+    a.sleeveGeoS = a.cap.geometry;
+    a.sleeveGeoL = gcache('sleeveLong', () => mergeGeometries([
+      new THREE.SphereGeometry(0.11 * CM, 10, 6),
+      new THREE.CylinderGeometry(0.1 * CM, 0.098 * CM, 0.28 * CM, 10, 1, true).translate(0, -0.14 * CM, 0),
+      new THREE.SphereGeometry(0.099 * CM, 10, 6).translate(0, -0.28 * CM, 0),
+    ]));
   }
   for (const k in hairG) {
     if (k === 'zopf') { const bm = meshesOf(braid); mergeInto(braid, bm); mergeInto(hairG[k], meshesOf(hairG[k]).filter(o => !bm.includes(o) && o.parent !== braid)); }
@@ -3940,7 +3955,8 @@ function applyLook(inst, look) {
   // Oberteil
   const t = o.top, longSleeve = t === 'pulli' || t === 'kapuze';
   for (const a of [j.aL, j.aR]) {
-    a.cap.visible = t !== 'weste'; a.sleeveS.visible = t !== 'weste'; a.sleeveL.visible = longSleeve; a.fore.material = m.skin;
+    a.cap.visible = t !== 'weste'; a.sleeveL.visible = longSleeve; a.fore.material = m.skin;
+    a.cap.geometry = longSleeve ? a.sleeveGeoL : a.sleeveGeoS; a.up.visible = !longSleeve;
   }
   j.collar.visible = t === 'pulli' || t === 'weste'; j.hood.visible = t === 'kapuze'; j.bib.visible = t === 'latz'; for (const s of j.straps) s.visible = t === 'latz';
   // Hose und Schuhe
@@ -4207,12 +4223,13 @@ applyHands(avatarLook);
 const stage = (() => {
   const scene = new THREE.Scene();
   const cam = new THREE.PerspectiveCamera(32, 1, 0.003, 2);
-  scene.add(new THREE.HemisphereLight(0xfff1dc, 0x6a5a4c, 1.25));
-  const key = new THREE.DirectionalLight(0xffffff, 2.6); key.position.set(-0.05, 0.09, -0.08); scene.add(key);
-  const rim = new THREE.DirectionalLight(0xbfd8ff, 1.0); rim.position.set(0.06, 0.04, 0.08); scene.add(rim);
+  const hemi = new THREE.HemisphereLight(0xfff1dc, 0x6a5a4c, 1.25); scene.add(hemi);
+  const key = new THREE.DirectionalLight(0xffd2a0, 2.8); key.position.set(-0.05, 0.09, -0.08); scene.add(key);
+  const rim = new THREE.DirectionalLight(0xbfd8ff, 1.2); rim.position.set(0.06, 0.04, 0.08); scene.add(rim);
   const table = new THREE.Group(); scene.add(table);
   const eraserMat = new THREE.MeshStandardMaterial({ color: 0xe86a6a, roughness: 0.6 });
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.0175, 0.0185, 0.006, 40), eraserMat); base.position.y = 0.003; table.add(base);
+  // Radiergummi-Sockel als Drehkörper mit 1-mm-Fase
+  const base = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.0175, 0], [0.0185, 0.001], [0.0178, 0.005], [0.0168, 0.006], [0, 0.006]].map(p => new THREE.Vector2(p[0], p[1])), 48), eraserMat); table.add(base);
   const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0186, 0.0186, 0.0022, 40), new THREE.MeshStandardMaterial({ color: 0x2f5d73, roughness: 0.6 })); band.position.y = 0.0028; table.add(band);
   const inst = buildFigure({ preview: true });
   inst.root.position.y = 0.006; table.add(inst.root);
@@ -4231,7 +4248,7 @@ const stage = (() => {
   drawRuler(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawRuler);
   const ruler = new THREE.Mesh(new THREE.PlaneGeometry(0.0055, 0.0293), new THREE.MeshBasicMaterial({ map: rtex }));
   ruler.rotation.y = Math.PI; ruler.position.set(0.0245, 0.006 + 0.0293 / 2 - 0.0005, 0.004); scene.add(ruler);
-  return { scene, cam, table, plate: [base, band], blob, inst, ruler, yaw: 0.55, spin: 0, idle: 0, zoom: 0, zoomT: 0, pose: 'idle', mode: '', t: 0, fly: 1, show: false };
+  return { scene, hemi, cam, table, plate: [base, band], blob, inst, ruler, yaw: 0.55, spin: 0, idle: 0, zoom: 0, zoomT: 0, pose: 'idle', mode: '', t: 0, fly: 1, show: false };
 })();
 const stagePose = { kind: 'idle', pitch: 0, mantleK: 0, ride: '', bounce: 0, anchor: null, phaseSpeed: 10, umbOpen: false, hasGlider: true, hasHook: true, hookOut: false };
 function stageStep(dt, mode) {
@@ -4278,6 +4295,9 @@ function stageFrame(dt) {
   } else if (state.mode === 'won') { el = $('win-fig'); mode = 'jubel'; }
   stage.show = !!el && el.getClientRects().length > 0;
   if (!stage.show || document.hidden) return;
+  // Spiegelungen aus dem Zimmer, sobald die Grafikstufe eine Umgebung liefert (dann weniger Himmelslicht)
+  stage.scene.environment = getRoomEnv(); stage.scene.environmentIntensity = 0.6;
+  stage.hemi.intensity = stage.scene.environment ? 0.7 : 1.25;
   stageStep(dt, mode);
   renderStageIn(el);
 }
