@@ -4969,7 +4969,87 @@ function applyWorldLook() {
   const q = level === 'schnell' ? 0 : 1;
   if (q !== WD_Q) { WD_Q = q; for (const m of detailMats) m.needsUpdate = true; }
   aoMat.opacity = aoEdgeMat.opacity = level === 'kino' ? 0.6 : 1;   // Kino: GTAO übernimmt einen Teil
+  updateLoops(demo ? { schnell: 0, schoen: 0.065, kino: 0.1 }[level] : 0);
+  updateShaft(demo && level !== 'schnell');
   updateDustLook(demo ? { schnell: 0, schoen: 120, kino: 260 }[level] : 0);
+}
+// K1: echte Teppichschlingen rund um die Kamera (nur Demo-Teppich): 6-Dreieck-Bögen 1,5 mm hoch im Weltraster 1,5 mm, Farbe aus rugTex
+const LOOP = { step: 0.0015, mesh: null, n: 0, u: { uSnap: { value: new THREE.Vector2() }, uR: { value: 0.065 }, uRug: { value: rugTex } } };
+function updateLoops(R) {   // R = Radius, 0 = aus
+  if (LOOP.mesh && LOOP.n !== R) { LOOP.mesh.visible = false; if (R) { scene.remove(LOOP.mesh); LOOP.mesh.geometry.dispose(); LOOP.mesh.material.dispose(); LOOP.mesh.dispose(); LOOP.mesh = null; } }
+  if (!R) return;
+  LOOP.n = R;
+  if (LOOP.mesh) { LOOP.mesh.visible = true; return; }
+  const s = LOOP.step, m = Math.ceil(R / s), cells = [];
+  for (let i = -m; i <= m; i++) for (let j = -m; j <= m; j++) if ((i * i + j * j) * s * s <= R * R) cells.push([i * s, j * s]);
+  // Bogen aus drei Stücken als flaches Band
+  const P = [[-0.00078, 0, 0.0004], [-0.0004, 0.0013, 0.00024], [0.0004, 0.0013, 0.00024], [0.00078, 0, 0.0004]], N = [[-0.8, 0.6], [-0.35, 0.94], [0.35, 0.94], [0.8, 0.6]], pos = [], nor = [];
+  for (let i = 0; i < 3; i++) for (const [a, z] of [[i, -1], [i + 1, -1], [i + 1, 1], [i, -1], [i + 1, 1], [i, 1]]) { pos.push(P[a][0], P[a][1], z * P[a][2]); nor.push(N[a][0], N[a][1], 0); }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  const mat = M(0xffffff, { roughness: 0.95, side: THREE.DoubleSide });
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, LOOP.u);
+    sh.vertexShader = `uniform vec2 uSnap;\nuniform float uR;\nuniform sampler2D uRug;\nvarying vec3 vLoop;\nfloat loopHash(vec2 c, float k) { return fract(sin(dot(mod(c, 251.0), vec2(12.9898, 78.233)) + k) * 43758.5453); }\n` + sh.vertexShader
+      .replace('#include <beginnormal_vertex>', `
+        vec2 lCell = uSnap + instanceMatrix[3].xz;
+        vec2 lId = floor(lCell / ${s} + .5);
+        float h1 = loopHash(lId, 1.), h2 = loopHash(lId, 2.), h3 = loopHash(lId, 3.);
+        float lA = (h3 - .5) * 1.5;
+        mat2 lRot = mat2(cos(lA), sin(lA), -sin(lA), cos(lA));
+        vec3 objectNormal = vec3(normal);
+        objectNormal.xz = lRot * objectNormal.xz;`)
+      .replace('#include <begin_vertex>', `
+        vec2 lW = lCell + (vec2(h1, h2) - .5) * .0006;
+        vec2 lUv = vec2((lW.x + .7) / 1.6, 1. - (lW.y + .1) / 1.1);
+        float lK = 1. - smoothstep(uR * .6, uR, distance(lW, cameraPosition.xz));
+        lK *= step(.004, lUv.x) * step(lUv.x, .996) * step(.006, lUv.y) * step(lUv.y, .994);
+        vec3 transformed = position;
+        transformed.xz = lRot * transformed.xz * step(.001, lK);
+        transformed.y *= lK * (.6 + .6 * h2);
+        transformed.z += transformed.y * (h1 - .5) * 1.1;   // jede Schlinge neigt sich etwas
+        transformed.xz += lW - instanceMatrix[3].xz;
+        transformed.y += .00302;
+        vLoop = texture2D(uRug, lUv).rgb * (.86 + .28 * h1) * (.76 + position.y / .0013 * .38);`);
+    sh.fragmentShader = 'varying vec3 vLoop;\n' + sh.fragmentShader
+      .replace('#include <map_fragment>', 'diffuseColor.rgb *= vLoop;')
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');   // Rückseiten nicht abdunkeln
+  };
+  const mesh = new THREE.InstancedMesh(geo, mat, cells.length), mx = new THREE.Matrix4();
+  cells.forEach(([x, z], i) => mesh.setMatrixAt(i, mx.makeTranslation(x, 0, z)));
+  mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.userData.noDepth = true;
+  mesh.onBeforeRender = (r, sc, cam) => {
+    LOOP.u.uSnap.value.set(Math.round(cam.position.x / s) * s, Math.round(cam.position.z / s) * s);
+    LOOP.u.uR.value = cam.position.y < 0.25 ? R : 0;
+  };
+  LOOP.mesh = mesh; scene.add(mesh);
+}
+// K2: Lichtschacht vom Fenster entlang der Sonne, additiv und an den Rändern weich
+let shaft = null;
+function updateShaft(on) {
+  if (!shaft && on) {
+    const tex = canvasTex(64, 64, g => {
+      const d = g.createImageData(64, 64);
+      for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) d.data.set([255, 255, 255, 255 * Math.sin(Math.PI * (x + 0.5) / 64) ** 2 * (1 - 0.75 * y / 63) * Math.min(1, y / 6)], (y * 64 + x) * 4);
+      g.putImageData(d, 0, 0);
+    });
+    tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+    const z = -ROOM0.D / 2 + 0.05, c = [[0.3, 1.05], [1.5, 1.05], [1.5, 2.05], [0.3, 2.05]].map(([x, y]) => new THREE.Vector3(x, y, z));
+    const e = c.map(p => p.clone().addScaledVector(SUN_DIR, -p.y / SUN_DIR.y));
+    const pos = [], uv = [];
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      for (const [p, u, v] of [[c[i], 0, 1], [c[j], 1, 1], [e[j], 1, 0], [c[i], 0, 1], [e[j], 1, 0], [e[i], 0, 0]]) { pos.push(p.x, p.y, p.z); uv.push(u, v); }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    shaft = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, color: 0xffd9a0, transparent: true, opacity: 0.17, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
+    shaft.userData.noDepth = true;
+    scene.add(shaft);
+  }
+  if (shaft) shaft.visible = on;
 }
 // Staub im Licht: weiche Punkte um die Kamera, sichtbar nur im Sonnenkegel des Fensters
 function updateDustLook(n) {
