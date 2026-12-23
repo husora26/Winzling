@@ -89,6 +89,27 @@ body {
 #crosshair::before { left: 10px; top: 2px; width: 2px; height: 18px; }
 #crosshair::after { top: 10px; left: 2px; height: 2px; width: 18px; }
 #crosshair.hit::before, #crosshair.hit::after { background: var(--eraser); }
+#crosshair { scale: calc(1 + var(--spread, 0) * 0.9); transition: scale 0.06s; }
+#crosshair[data-w="gummi"], #crosshair[data-w="knall"], #crosshair[data-w="brause"] { border: 2px solid rgba(251,243,220,.85); border-radius: 50%; box-shadow: 0 0 0 1px rgba(29,26,23,.55); }
+#crosshair[data-w="gummi"]::before, #crosshair[data-w="gummi"]::after { clip-path: inset(36%); }
+#crosshair[data-w="klammer"] { rotate: 45deg; }
+#crosshair.kill::before, #crosshair.kill::after { background: #ff3b30; }
+#crosshair.kill { rotate: 45deg; scale: 1.5; }
+/* Waffen-Etikett */
+#hud-br { rotate: 1deg; padding: 4px 9px 5px; box-sizing: border-box; width: 164px; }
+.wp-row { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+#wp-icon { flex: none; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.wp-text { min-width: 0; }
+#wp-name { font-size: 12px; line-height: 13px; white-space: nowrap; color: var(--ink-soft); }
+#hud-br .hud-big { font-size: 18px; line-height: 19px; white-space: nowrap; }
+.wp-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+#wp-dots { display: flex; gap: 4px; }
+#wp-dots i { width: 6px; height: 6px; border-radius: 50%; border: 1px solid var(--paper-line); box-sizing: border-box; }
+#wp-dots i.have { background: var(--ink-soft); border-color: var(--ink-soft); }
+#wp-dots i.on { background: var(--pencil); border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+#hud-br #staub-line { margin: 0; font-size: 11px; line-height: 12px; letter-spacing: 0; white-space: nowrap; }
+#wp-dots { flex: none; }
+@media (max-width: 420px) { #wp-name { display: none; } #hud-br { width: 138px; padding: 3px 9px 4px; } #hud-br .hud-big { font-size: 16px; } }
 #vignette { position: absolute; inset: 0; box-shadow: inset 0 0 120px 40px rgba(232, 106, 106, 0); transition: box-shadow 0.25s; }
 #toast {
   position: absolute; left: 50%; top: 22%; transform: translateX(-50%); rotate: -.7deg;
@@ -441,10 +462,7 @@ body {
     linear-gradient(80deg, transparent 0 77%, rgba(60,45,25,0.85) 77.1% 77.8%, transparent 78% 100%),
     linear-gradient(180deg, rgba(245,184,46,0.28), transparent); }
 #glider-ribs.show { opacity: 1; }
-#t-hook { right: calc(118px + env(safe-area-inset-right, 0px)); bottom: calc(168px + env(safe-area-inset-bottom, 0px)); }
-#t-glide { right: calc(118px + env(safe-area-inset-right, 0px)); bottom: calc(250px + env(safe-area-inset-bottom, 0px)); }
 #t-view { left: calc(50% + 34px); top: calc(10px + env(safe-area-inset-top, 0px)); width: 44px; height: 44px; font-size: 10px; }
-#t-hook.off, #t-glide.off { opacity: 0.3; }
 
 /* Spielsachen: Funkenstaub, Hinweis, Feder, Boss */
 #staub-line { margin-top: 2px; font-size: 12px; transition: color 0.2s; }
@@ -457,7 +475,6 @@ body {
 #boss-bar { left: 50%; transform: translateX(-50%); top: 12px; width: min(320px, 56vw); text-align: center; }
 #boss-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #c0473d, var(--eraser)); transition: width 0.15s; }
 #goal-list li.sub { padding-left: 12px; font-size: 12px; }
-#t-toy { right: calc(202px + env(safe-area-inset-right, 0px)); bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
 
 /* Schmale Fenster am Rechner: Werkzeuge über die Leisten unten setzen */
 @media (pointer: fine) and (max-width: 720px) {
@@ -465,29 +482,68 @@ body {
   #toy-prompt { bottom: calc(158px + env(safe-area-inset-bottom, 0px)); }
 }
 
-/* Touch-Steuerung */
-#touch { position: fixed; inset: 0; pointer-events: none; }
+/* Touch-Steuerung: Knöpfe als Papierscheiben; Tuscherand außen und Papierring innen lesen sich auf Hell und Dunkel */
+:root { --tb: 1; }
+#touch { position: fixed; inset: 0; pointer-events: none; --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); }
 #touch[hidden] { display: none !important; }
+/* Linkshänder: alles spiegeln, Symbole zurück */
+#touch.lefty { transform: scaleX(-1); --sr: env(safe-area-inset-left, 0px); }
+#touch.lefty .tbtn svg { transform: scaleX(-1); }
 .tbtn {
-  position: absolute; pointer-events: auto; width: 74px; height: 74px; border-radius: 50%;
-  background: var(--glass); border: 2px solid var(--glass-line); color: var(--paper);
-  font-family: var(--font-display); font-size: 12px; display: grid; place-items: center;
-  border-color: rgba(251, 243, 220, 0.35); touch-action: manipulation;
+  position: absolute; pointer-events: auto; width: 44px; height: 44px; padding: 0; border-radius: 50%;
+  background: rgba(251, 243, 220, 0.88); color: var(--ink); border: 2px solid var(--ink);
+  box-shadow: inset 0 0 0 2px rgba(255, 250, 240, 0.9), 0 0 0 1.5px rgba(251, 243, 220, 0.75), var(--sh-lie);
+  display: grid; place-items: center; touch-action: none; -webkit-tap-highlight-color: transparent;
 }
-.tbtn:active { background: var(--pencil); color: var(--ink); }
-#t-fire { right: calc(24px + env(safe-area-inset-right, 0px)); bottom: calc(110px + env(safe-area-inset-bottom, 0px)); width: 88px; height: 88px; background: rgba(232,106,106,0.55); }
-#t-jump { right: calc(122px + env(safe-area-inset-right, 0px)); bottom: calc(40px + env(safe-area-inset-bottom, 0px)); }
-#t-reload { right: calc(24px + env(safe-area-inset-right, 0px)); bottom: calc(24px + env(safe-area-inset-bottom, 0px)); width: 60px; height: 60px; font-size: 10px; }
-#t-pause { left: 50%; transform: translateX(-50%); top: calc(10px + env(safe-area-inset-top, 0px)); width: 44px; height: 44px; font-size: 16px; }
-#t-stick { position: absolute; width: 110px; height: 110px; border-radius: 50%; border: 2px solid var(--glass-line); background: rgba(24,20,16,0.3); display: none; }
-#t-knob { position: absolute; width: 46px; height: 46px; border-radius: 50%; background: var(--pencil); left: 32px; top: 32px; opacity: 0.85; }
+.tbtn svg { width: 54%; height: 54%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.tbtn:active, .tbtn.down { background: var(--pencil); }
+/* Aktionsknöpfe: rechts/unten/Durchmesser in px, mal Knopfgröße */
+.tbtn.act { right: calc(var(--x) * var(--tb) * 1px + var(--sr)); bottom: calc(var(--y) * var(--tb) * 1px + var(--sb)); width: max(44px, calc(var(--d) * var(--tb) * 1px)); height: max(44px, calc(var(--d) * var(--tb) * 1px)); }
+#t-fire { --x: 20; --y: 150; --d: 92; background: rgba(232, 106, 106, 0.9); }
+#t-jump { --x: 122; --y: 96; --d: 76; }
+#t-reload { --x: 124; --y: 184; --d: 52; }
+#t-weapon { --x: 28; --y: 252; --d: 60; }
+#t-hook { --x: 190; --y: 184; --d: 64; }
+#t-toy { --x: 204; --y: 104; --d: 64; background: rgba(95, 201, 168, 0.92); }
+#t-fire:active, #t-fire.down, #t-toy:active, #t-toy.down { background: var(--pencil); }
+/* Sprungknopf zeigt in der Luft Schirm oder Gleiter; Wecken wird zu Absteigen */
+#t-jump svg:not(.i-jump), #t-jump[data-mode="umb"] .i-jump, #t-jump[data-mode="glide"] .i-jump, #t-toy svg:not(.i-wake) { display: none; }
+#t-jump[data-mode="umb"] .i-umb, #t-jump[data-mode="glide"] .i-glide, #t-toy[data-mode="off"] .i-off { display: block; }
+#t-toy[data-mode="off"] .i-wake { display: none; }
+@media (max-width: 360px) {
+  #t-fire { --x: 12; --y: 140; --d: 78; }
+  #t-jump { --x: 98; --y: 92; --d: 64; }
+  #t-reload { --x: 100; --y: 164; --d: 46; }
+  #t-weapon { --x: 16; --y: 228; --d: 52; }
+  #t-hook { --x: 152; --y: 168; --d: 54; }
+  #t-toy { --x: 170; --y: 96; --d: 54; }
+}
+@media (max-height: 500px) {
+  #t-fire { --x: 28; --y: 64; --d: 84; }
+  #t-jump { --x: 124; --y: 20; --d: 72; }
+  #t-reload { --x: 126; --y: 104; --d: 48; }
+  #t-weapon { --x: 36; --y: 160; --d: 56; }
+  #t-hook { --x: 208; --y: 40; --d: 60; }
+  #t-toy { --x: 208; --y: 112; --d: 60; }
+}
+@media (min-width: 768px) and (min-height: 600px) {
+  #t-fire { --x: 40; --y: 180; --d: 104; }
+  #t-jump { --x: 156; --y: 120; --d: 88; }
+  #t-reload { --x: 160; --y: 222; --d: 60; }
+  #t-weapon { --x: 52; --y: 298; --d: 68; }
+  #t-hook { --x: 232; --y: 222; --d: 72; }
+  #t-toy { --x: 256; --y: 128; --d: 72; }
+}
+#t-pause { left: 50%; transform: translateX(-50%); top: calc(10px + env(safe-area-inset-top, 0px)); }
+#t-stick { position: absolute; width: 104px; height: 104px; border-radius: 50%; border: 2px solid rgba(251, 243, 220, 0.75); background: rgba(24, 20, 16, 0.28); box-shadow: 0 0 0 1.5px rgba(29, 26, 23, 0.6); display: none; }
+#t-stick.run { border: 3px solid var(--pencil); }
+#t-knob { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: var(--pencil); border: 2px solid var(--ink); opacity: 0.9; }
 .touch-only { display: none; }
 @media (max-width: 640px) {
   .note { padding: 22px 18px 18px; }
   .controls-list { font-size: 13px; }
   #hud-tl { max-width: calc(50vw - 40px); }
   #hud-bl { width: 44vw; }
-  #t-toy { bottom: calc(114px + env(safe-area-inset-bottom, 0px)); }
   .hud-box { padding: 6px 9px; }
   .hud-big { font-size: 18px; }
   #wave-line { font-size: 13px; }
@@ -500,16 +556,22 @@ body {
   #foto .btn, #foto .btn.small { min-height: 44px; }
   .kb-only { display: none !important; }
   .touch-only { display: grid; }
-  #t-reload { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
-  #t-jump { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); right: calc(100px + env(safe-area-inset-right, 0px)); }
-  #t-fire { bottom: calc(168px + env(safe-area-inset-bottom, 0px)); }
   #tools { bottom: auto; top: calc(62px + env(safe-area-inset-top, 0px)); }
   .tool { min-width: 52px; padding: 4px 6px; font-size: 10px; }
   #t-view { left: calc(50% - 22px); top: calc(58px + env(safe-area-inset-top, 0px)); }
   #tools { display: none; }
   #toast { top: max(22%, calc(112px + env(safe-area-inset-top, 0px))); }
   #boss-bar { left: auto; right: calc(12px + env(safe-area-inset-right, 0px)); transform: none; top: calc(84px + env(safe-area-inset-top, 0px)); width: min(160px, 42vw); }
-  #toy-prompt { left: max(12px, env(safe-area-inset-left, 0px)); transform: none; bottom: calc(190px + env(safe-area-inset-bottom, 0px)); white-space: normal; max-width: min(180px, calc(100vw - 240px)); font-size: 12px; }
+  #toy-prompt { left: max(12px, env(safe-area-inset-left, 0px)); transform: none; bottom: calc(256px * var(--tb) + env(safe-area-inset-bottom, 0px)); white-space: normal; max-width: min(180px, calc(100vw - 96px * var(--tb) - 24px)); font-size: 12px; }
+  .lefty #toy-prompt { left: auto; right: max(12px, env(safe-area-inset-right, 0px)); }
+}
+/* Hochkant: Lebenskraft-Zettel flach halten, die unteren Knöpfe sitzen dicht darüber */
+@media (pointer: coarse) and (max-width: 500px) and (min-height: 501px) {
+  #toy-energy-name { display: none; }
+  #toy-energy { margin-top: 3px; padding-top: 1px; }
+}
+@media (pointer: coarse) and (max-width: 360px) {
+  #toy-prompt { bottom: calc(232px * var(--tb) + env(safe-area-inset-bottom, 0px)); }
 }
 @media (max-width: 360px) {
   .pause-grid .btn { font-size: var(--fs-s); padding: 8px 4px; }
@@ -527,8 +589,12 @@ body {
   #toast { left: auto; right: calc(130px + env(safe-area-inset-right, 0px)); top: calc(10px + env(safe-area-inset-top, 0px)); transform: none; width: min(270px, 34vw); font-size: 15px; }
   #toast::before { display: none; }
   #toast small { font-size: 11px; margin-top: 2px; }
-  #t-glide { right: calc(202px + env(safe-area-inset-right, 0px)); bottom: calc(168px + env(safe-area-inset-bottom, 0px)); }
   #toy-prompt { bottom: calc(112px + env(safe-area-inset-bottom, 0px)); max-width: 36vw; }
+  /* Querformat: Lebenskraft und Munitionszettel zwischen die Daumen */
+  #hud-bl { width: min(200px, 30vw); }
+  #hud-br { right: calc(290px * var(--tb) + env(safe-area-inset-right, 0px)); bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+  .lefty #hud-bl { left: calc(290px * var(--tb) + env(safe-area-inset-left, 0px)); bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+  .lefty #hud-br { right: max(12px, env(safe-area-inset-right, 0px)); }
   #boss-bar { width: min(190px, calc(50vw - 150px)); right: auto; left: calc(50% + 34px); transform: none; top: calc(10px + env(safe-area-inset-top, 0px)); }
   #toast { top: calc(66px + env(safe-area-inset-top, 0px)); }
 }
@@ -555,9 +621,11 @@ body {
     <div id="toy-energy" hidden><div class="hud-label" id="toy-energy-name">Aufziehfeder</div><div id="toy-bar"><div id="toy-fill"></div></div></div>
   </div>
   <div class="hud-box" id="hud-br">
-    <div class="hud-label">Nadelschleuder</div>
-    <div class="hud-big" id="ammo">16 / 48</div>
-    <div class="hud-label" id="staub-line">Staub 2/9</div>
+    <div class="wp-row">
+      <svg id="wp-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path id="wp-path" d=""/></svg>
+      <div class="wp-text"><div id="wp-name">Nadelschleuder</div><div class="hud-big" id="ammo">16 / 48</div></div>
+    </div>
+    <div class="wp-foot"><span id="wp-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="hud-label" id="staub-line">Staub 2/9</span></div>
   </div>
   <div id="glider-ribs"></div>
   <div id="goal-marker" hidden><i></i><span id="goal-dist"></span></div>
@@ -573,14 +641,14 @@ body {
 
 <div id="touch" hidden>
   <div id="t-stick"><div id="t-knob"></div></div>
-  <button class="tbtn" id="t-fire" type="button">Feuer</button>
-  <button class="tbtn" id="t-jump" type="button">Sprung</button>
-  <button class="tbtn" id="t-reload" type="button">Laden</button>
-  <button class="tbtn off" id="t-hook" type="button">Haken</button>
-  <button class="tbtn off" id="t-glide" type="button">Gleiter</button>
-  <button class="tbtn" id="t-toy" type="button" hidden>Wecken</button>
-  <button class="tbtn" id="t-view" type="button">Sicht</button>
-  <button class="tbtn" id="t-pause" type="button" aria-label="Pause">II</button>
+  <button class="tbtn act" id="t-fire" type="button" aria-label="Feuer"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+  <button class="tbtn act" id="t-jump" type="button" aria-label="Sprung" data-mode="jump"><svg class="i-jump" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17V4M6 10l6-6 6 6M5 21h14"/></svg><svg class="i-umb" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 18 0zM12 12v7a2 2 0 0 0 4 0"/></svg><svg class="i-glide" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l18-7-6 17-3-7zM12 14l9-10"/></svg></button>
+  <button class="tbtn act" id="t-reload" type="button" aria-label="Laden" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 3v5h-5"/></svg></button>
+  <button class="tbtn act" id="t-weapon" type="button" aria-label="Waffe wechseln" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg></button>
+  <button class="tbtn act" id="t-hook" type="button" aria-label="Haken" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V4C7 4 5 7 5 12l3-2.5M12 4c5 0 7 3 7 8l-3-2.5M9.5 21h5"/></svg></button>
+  <button class="tbtn act" id="t-toy" type="button" aria-label="Wecken" hidden><svg class="i-wake" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="8" r="4.5"/><circle cx="16.5" cy="8" r="4.5"/><path d="M12 8v13M12 17h4M12 21h3"/></svg><svg class="i-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11M7 10l5 5 5-5M4 20h16"/></svg></button>
+  <button class="tbtn" id="t-view" type="button" aria-label="Sicht"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/></svg></button>
+  <button class="tbtn" id="t-pause" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg></button>
 </div>
 
 <div class="overlay" id="menu" data-screen="start">
@@ -713,6 +781,15 @@ body {
                 <div class="ruler"><input type="range" id="set-touch" min="0.5" max="2" step="0.1" value="1"><output id="set-touch-out" for="set-touch">1,0×</output></div>
               </div>
               <label class="toggle"><input type="checkbox" id="set-invert"> Y-Achse umkehren</label>
+              <div class="touch-only">
+                <label class="toggle"><input type="checkbox" id="set-aim"> Zielhilfe</label>
+                <label class="toggle"><input type="checkbox" id="set-auto"> Auto-Feuer (schießt, wenn du zielst)</label>
+                <label class="toggle"><input type="checkbox" id="set-lefty"> Linkshänder (Knöpfe links)</label>
+                <div class="field">
+                  <label class="lbl" for="set-btn">Knopfgröße</label>
+                  <div class="ruler"><input type="range" id="set-btn" min="0.85" max="1.3" step="0.05" value="1"><output id="set-btn-out" for="set-btn">1,0×</output></div>
+                </div>
+              </div>
               <div class="field">
                 <span class="lbl" id="lbl-view">Ansicht</span>
                 <div class="seg" role="group" aria-labelledby="lbl-view">
@@ -742,21 +819,26 @@ body {
             <kbd>E</kbd><span>Enterhaken (auch rechte Maustaste), nach dem 1. Kapitel</span>
             <kbd>Shift</kbd><span>Rennen (im Auto: Schub)</span>
             <kbd>F</kbd><span>Spielzeug wecken (kostet Funkenstaub), aufsteigen und absteigen. Flitz fährt, Hoppel springt, Flatter fliegt</span>
-            <kbd>R</kbd><span>Nachladen</span>
+            <kbd>R</kbd><span>Nachladen (leere Magazine laden von selbst)</span>
+            <kbd>1 bis 6</kbd><span>Waffe wählen: Nadelschleuder, Gummiband-Schrot, Büroklammer-Feuer, Murmelwerfer, Knallerbsen, Brause-Rakete</span>
+            <kbd>Q</kbd><span>Zur letzten Waffe</span>
+            <kbd>Mausrad</kbd><span>Ego-Sicht: Waffe wechseln</span>
             <kbd>V</kbd><span>Ego- oder Außenansicht, Mausrad zoomt</span>
             <kbd>Tab</kbd><span>Zielpfeil wechseln</span>
             <kbd>Esc</kbd><span>Pause</span>
           </div>
+          <p class="prose">Weitere Waffen liegen leuchtend im Zimmer, Vorratsdosen füllen die Munition. Bonbons, Röhrchen und Ballons platzen, wenn man sie trifft, und zünden sich gegenseitig. Wände schützen vor Explosionen, eine Explosion zu deinen Füßen schleudert dich nach oben.</p>
           <div class="controls-list touch-only">
-            <kbd>Links wischen</kbd><span>Laufen, ganz außen rennen</span>
-            <kbd>Rechts wischen</kbd><span>Umsehen</span>
-            <kbd>Feuer</kbd><span>Schießen</span>
-            <kbd>Sprung</kbd><span>Springen, an Kanten hochziehen, am Seil loslassen. In der Luft halten: Schirm</span>
-            <kbd>Haken</kbd><span>Enterhaken (nach dem 1. Kapitel)</span>
-            <kbd>Gleiter</kbd><span>Gleiter auf- und zuklappen (nach dem 2. Kapitel)</span>
-            <kbd>Wecken</kbd><span>Knopf erscheint neben einem Spielzeug: wecken, aufsteigen, später „Absteigen“</span>
+            <kbd>Links ziehen</kbd><span>Laufen. Ganz außen halten: Rennen (der Ring wird gelb)</span>
+            <kbd>Rechts wischen</kbd><span>Umsehen, schnelles Wischen dreht weiter</span>
+            <kbd>Feuer</kbd><span>Schießen. Finger dabei ziehen: weiter umsehen. Mit Auto-Feuer reicht zielen</span>
+            <kbd>Sprung</kbd><span>Kurz tippen: kleiner Sprung, halten: hoher Sprung. An Kanten hochziehen, am Seil loslassen</span>
+            <kbd>Sprung in der Luft</kbd><span>Löwenzahnschirm (halten). Mit Gleiter (nach dem 2. Kapitel): tippen klappt ihn auf und zu</span>
+            <kbd>Haken</kbd><span>Enterhaken (Knopf erscheint nach dem 1. Kapitel)</span>
+            <kbd>Wecken</kbd><span>Knopf erscheint neben einem Spielzeug: wecken, aufsteigen, später absteigen</span>
             <kbd>Sicht</kbd><span>Ego- oder Außenansicht</span>
-            <kbd>Laden</kbd><span>Nachladen</span>
+            <kbd>Laden</kbd><span>Nachladen (nur wenn das Magazin angebrochen ist)</span>
+            <kbd>Waffe</kbd><span>Nächste Waffe (sobald du eine zweite gefunden hast)</span>
             <kbd>II</kbd><span>Pause</span>
           </div>
         </div>
@@ -972,7 +1054,7 @@ const P = {
   eye: 0.0175,
   walk: 0.075,     // m/s, etwa 3,7 Körperlängen pro Sekunde
   sprint: 0.16,
-  jump: 0.85,      // m/s Absprung, reicht für ~3,7 cm Sprunghöhe
+  jump: 1.13,      // m/s Absprung, gehalten ~6,5 cm Sprunghöhe (getippt weniger)
   gravity: 9.81,
   terminal: 1.4,   // Luftwiderstand: kleine Körper fallen langsam
   glideTerminal: 0.11,
@@ -2186,6 +2268,31 @@ function stepBody(bvh, b, hd, h, term) {
   return ground;
 }
 
+// ---------------- Waffen: Daten (siehe docs/SPEC-waffen.md §3) ----------------
+// max = höchste Reserve, res = Startreserve; kick/spread in rad; view = Lage in der Ego-Sicht (Versatz, Maßstab, Drehung), hold = linke Hand
+const WEAPONS = {
+  nadel: { name: 'Nadelschleuder', slot: 1, kind: 'hit', dmg: 1, cd: 0.14, mag: 16, res: 48, max: 96, reload: 1.0, spread: 0.002, grow: 0.0015, spreadMax: 0.008, kick: 0.006, kickMax: 0.02, auto: true,
+    supply: 16, color: 0xffc040, hint: 'Schnell und genau', muzzle: [0.0005, -0.0085], view: { p: [0, 0, 0], s: 1, r: [0, 0, 0] }, hold: [-0.0017, -0.0019, -0.0033],
+    icon: 'M3 21l6-6M7 13l4 4M9 11l4 4M11 13L21 3M17 3h4v4' },
+  gummi: { name: 'Gummiband-Schrot', slot: 2, kind: 'hit', pellets: 6, range: 0.5, dmg: 0.5, cd: 0.7, mag: 4, res: 16, max: 32, reload: 0.45, perShell: true, spread: 0.06, grow: 0, spreadMax: 0.06, kick: 0.03, kickMax: 0.05, auto: true,
+    supply: 4, color: 0x5fd87a, hint: 'Breite Ladung für kurze Wege', muzzle: [0.0006, -0.0078], view: { p: [0, 0.0002, 0], s: 1.05, r: [0.12, 0.1, -0.35] }, hold: [-0.0024, -0.0019, -0.0026],
+    icon: 'M10 21v-7L5 4M14 21v-7l5-10M5 7q7 6 14 0M10 17h4' },
+  klammer: { name: 'Büroklammer-Feuer', slot: 3, kind: 'hit', dmg: 0.5, cd: 0.06, mag: 40, res: 120, max: 200, reload: 1.6, spread: 0.012, grow: 0.002, spreadMax: 0.03, kick: 0.003, kickMax: 0.03, auto: true,
+    supply: 40, color: 0xff7fa8, hint: 'Dauerfeuer', muzzle: [0.001, -0.0092], view: { p: [0, -0.0002, 0], s: 1, r: [0.08, 0.14, -0.12] }, hold: [-0.0023, -0.0017, -0.002],
+    icon: 'M3 12h13a3 3 0 0 1 0 6H8a5 5 0 0 1 0-10h11M4 8h3M4 21h16' },
+  murmel: { name: 'Murmelwerfer', slot: 4, kind: 'proj', dmg: 3, cd: 0.5, mag: 6, res: 18, max: 36, reload: 1.4, spread: 0.004, grow: 0, spreadMax: 0.004, kick: 0.02, kickMax: 0.035, auto: false,
+    supply: 6, color: 0x55a8ff, hint: 'Murmeln prallen ab', muzzle: [0.0006, -0.0092], view: { p: [0, 0, 0], s: 1.05, r: [0.08, 0.16, 0] }, hold: [-0.0019, -0.0018, -0.0033],
+    icon: 'M3 16l11-7 2 3-11 7zM19 7a2.6 2.6 0 1 0 .1 0M8 16v5' },
+  knall: { name: 'Knallerbsen', slot: 5, kind: 'proj', dmg: 4, radius: 0.07, cd: 0.8, mag: 3, res: 6, max: 12, reload: 1.5, spread: 0.01, grow: 0, spreadMax: 0.01, kick: 0.015, kickMax: 0.025, auto: false,
+    supply: 2, color: 0xffd23a, hint: 'Im Bogen werfen, platzt beim Aufprall', muzzle: [0.0022, -0.0055], view: { p: [-0.0003, -0.0002, -0.0004], s: 1.05, r: [0.32, 0.3, 0] }, hold: [-0.0027, -0.0022, -0.0016],
+    icon: 'M4 14h11v7H4zM4 17h11M18 4a2 2 0 1 0 .1 0M13 8a1.6 1.6 0 1 0 .1 0M19 11l2 1' },
+  brause: { name: 'Brause-Rakete', slot: 6, kind: 'proj', dmg: 8, radius: 0.14, cd: 1.2, mag: 1, res: 4, max: 8, reload: 1.8, spread: 0, grow: 0, spreadMax: 0, kick: 0.05, kickMax: 0.06, auto: false,
+    supply: 1, color: 0xff7a30, hint: 'Große Explosion. Nicht zu nah!', muzzle: [0.0012, -0.0098], view: { p: [0.0003, -0.0002, 0], s: 1, r: [0.06, 0.2, 0] }, hold: [-0.0023, -0.0019, -0.0022],
+    icon: 'M14 4c4 0 6 2 6 6l-8 8-6-6zM6 12H3l4-4h3M12 18v3l4-4v-3M5 19l2-2M15 9h.1' },
+};
+const WEAPON_IDS = Object.keys(WEAPONS);
+const freshWp = () => Object.fromEntries(WEAPON_IDS.map(id => [id, { have: id === 'nadel', ammo: WEAPONS[id].mag, res: WEAPONS[id].res }]));
+
 // ---------------- Spielzustand ----------------
 const state = {
   mode: 'menu',        // menu | calib | play | paused | dead
@@ -2195,10 +2302,10 @@ const state = {
   yaw: 0, pitch: 0,
   onGround: false,
   hp: 100,
-  ammo: 16, mag: 16, reloading: 0,
+  weapon: 'nadel', lastWeapon: null, wp: freshWp(), reloading: 0, swapT: 0, emptyT: 0, spread: 0.002, groundY: 0,   // Waffen
   fireCd: 0,
   score: 0,
-  ammoRes: 48, ammoRegen: 0,
+  ammoRegen: 0,
   tools: { hook: false, glider: false },
   chapter: 1, time: 0, deaths: 0, won: false, free: false, best: 0,
   carrying: null, respawnT: 0, airT: 0, track: 0,
@@ -2211,6 +2318,10 @@ const state = {
   fallSpeed: 0,
   staub: 2, riding: null, prevView: 'fp', prevCamDist: 0.06, camLift: 0,   // Spielsachen
 };
+// ammo, mag, ammoRes gehören immer zur aktiven Waffe
+Object.defineProperty(state, 'ammo', { get: () => state.wp[state.weapon].ammo, set: v => { state.wp[state.weapon].ammo = v; }, enumerable: true });
+Object.defineProperty(state, 'mag', { get: () => WEAPONS[state.weapon].mag, enumerable: true });
+Object.defineProperty(state, 'ammoRes', { get: () => state.wp[state.weapon].res, set: v => { state.wp[state.weapon].res = v; }, enumerable: true });
 // Körper des Spielers für die Kollision: Kapsel vom Fuß (pos) aufwärts
 const playerBody = { pos: state.pos, vel: state.vel, onGround: false, r: P.radius, y0: P.radius, y1: P.height - P.radius, canStep: true, supportY: 0 };
 Object.defineProperty(playerBody, 'onGround', { get: () => state.onGround, set: v => { state.onGround = v; } });
@@ -2223,8 +2334,9 @@ let dragMode = false;     // true: Pointer-Lock klappt nicht, Umsehen per Ziehen
 
 // ---------------- Waffe (Viewmodel) ----------------
 const gun = new THREE.Group();
+const gunSling = makeSling();
 {
-  for (const c of [...makeSling().children]) gun.add(c);
+  gun.add(gunSling);
   gun.scale.setScalar(0.6);   // klein am Bildrand (etwa 8 % des Bildes)
   gun.position.set(0.0042, -0.0037, -0.0095);
   gun.rotation.y = 0.06;
@@ -2391,12 +2503,13 @@ function findWalkable(center, minR, maxR, yRange = [-0.8, 0.4], radius = P.radiu
 const tracerGeo = new THREE.CylinderGeometry(0.000125, 0.000125, 1, 3, 1, true).rotateX(Math.PI / 2);   // Länge 1 längs z
 const tracers = [];
 let tracerNext = 0, muzzleFlash = null;
-function addTracer(from, to) {
+function addTracer(from, to, color = 0xfff1b0, thick = 1) {
   const t = tracers[tracerNext] || (tracers[tracerNext] = new THREE.Mesh(tracerGeo, new THREE.MeshBasicMaterial({ color: 0xfff1b0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
   tracerNext = (tracerNext + 1) % 8;
   const old = effects.findIndex(f => f.obj === t);
   if (old >= 0) effects.splice(old, 1);
-  t.position.copy(from).add(to).multiplyScalar(0.5); t.lookAt(to); t.scale.set(1, 1, from.distanceTo(to));
+  t.material.color.set(color);
+  t.position.copy(from).add(to).multiplyScalar(0.5); t.lookAt(to); t.scale.set(thick, thick, from.distanceTo(to));
   scene.add(t);
   effects.push({ obj: t, life: 0.09, max: 0.09, kind: 'tracer', from: from.clone(), to: to.clone() });
   muzzleFlash || (muzzleFlash = glowSprite(0xfff1b0, 0.0032));
@@ -2434,7 +2547,7 @@ function addImpact(at, color) {
 
 // ---------------- Ton ----------------
 // Einstellungen (winzling.settings): Lautstärke, Empfindlichkeit, Y-Achse. Alle Klänge laufen über einen Master-Gain.
-const SETTINGS_DEFAULT = { v: 1, volume: 80, muted: false, sens: 1, touch: 1, invertY: false };
+const SETTINGS_DEFAULT = { v: 1, volume: 80, muted: false, sens: 1, touch: 1, invertY: false, aimAssist: true, autoFire: true, btnScale: 1, lefty: false };
 const settings = { ...SETTINGS_DEFAULT };
 let actx = null, masterGain = null;
 const masterLevel = () => (settings.muted ? 0 : Math.pow(settings.volume / 100, 2));
@@ -2480,7 +2593,33 @@ const sfx = {
   mantle: () => blip('triangle', 180, 340, 0.2, 0.06),
   stall: () => blip('sawtooth', 300, 110, 0.35, 0.1),
   goal: () => { blip('triangle', 523, 784, 0.15, 0.1); setTimeout(() => blip('triangle', 784, 1175, 0.2, 0.1), 110); },
+  // Waffen: jede klingt anders
+  gummi: () => { blip('sawtooth', 340, 70, 0.2, 0.09); blip('sine', 160, 620, 0.09, 0.09); blip('', 700, 0, 0.12, 0.22, true); },
+  klammer: () => { blip('square', 2300 + Math.random() * 500, 900, 0.035, 0.035); blip('', 5200, 0, 0.025, 0.07, true); },
+  murmel: () => { blip('sine', 190, 700, 0.13, 0.16); blip('', 450, 0, 0.09, 0.18, true); },
+  knall: () => { blip('', 900, 0, 0.2, 0.12, true); blip('triangle', 420, 180, 0.18, 0.08); },
+  brause: () => { blip('', 2600, 0, 0.55, 0.2, true); blip('sawtooth', 130, 900, 0.5, 0.07); },
+  bounce: () => blip('sine', 2100, 1500, 0.06, 0.06),
+  swap: () => { blip('square', 300, 520, 0.05, 0.04); setTimeout(() => blip('square', 520, 760, 0.05, 0.04), 70); },
+  kill: () => blip('triangle', 880, 1760, 0.12, 0.11),
+  boom: size => boomSound(size),
 };
+// Explosion: Rauschen (dumpf ausklingend) und ein Stoß von 90 auf 40 Hz
+let boomNoise = null;
+function boomSound(size = 1) {
+  const a = audio(); if (!a) return;
+  if (!boomNoise) {
+    boomNoise = a.createBuffer(1, Math.ceil(a.sampleRate * 0.5), a.sampleRate);
+    const d = boomNoise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2;
+  }
+  const t = a.currentTime, v = Math.min(1.4, 0.6 + size * 0.35);
+  const s = a.createBufferSource(); s.buffer = boomNoise; s.playbackRate.value = 1.2 - Math.min(0.6, size * 0.25);
+  const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(2600, t); f.frequency.exponentialRampToValueAtTime(180, t + 0.35);
+  const g = a.createGain(); g.gain.value = 0.32 * v;
+  s.connect(f); f.connect(g); g.connect(masterGain); s.start(t);
+  blip('sine', 90, 40, 0.3 + size * 0.08, 0.3 * v);
+}
 
 // ---------------- HUD ----------------
 let toastTimer = 0;
@@ -2493,7 +2632,7 @@ function toast(title, sub = '', secs = 2.5) {
 }
 function updateHud() {
   $('hp-fill').style.width = Math.max(0, state.hp) + '%';
-  $('ammo').textContent = state.reloading > 0 ? 'Lädt …' : `${state.ammo} / ${state.ammoRes}`;
+  updateWeaponHud();
   $('score').textContent = state.score.toLocaleString('de-DE');
   const floorY = state.world ? state.world.floorY : 0;
   const hcm = Math.max(0, (state.pos.y - floorY) * 100);
@@ -2508,6 +2647,7 @@ function updateHud() {
 
 // ---------------- Welten laden ----------------
 function clearWorld() {
+  disposeArsenal();
   disposeToys();
   disposeObjectives();
   resetMovers();
@@ -2584,14 +2724,14 @@ function startGame(fresh = false) {
   state.pos.y += 0.003;
   state.vel.set(0, 0, 0);
   state.yaw = w.spawnYaw || 0; state.pitch = -0.05;
-  state.hp = 100; state.ammo = state.mag; state.reloading = 0; state.score = 0;
-  state.ammoRes = THREE.MathUtils.clamp(sv?.ammoReserve ?? 48, 0, 96); state.ammoRegen = 0;
+  state.hp = 100; state.reloading = 0; state.score = 0;
   state.time = sv?.time || 0; state.deaths = sv?.deaths || 0; state.won = false; state.free = !!sv?.won;
   state.respawnT = 0; state.track = 0; state.chapter = 1; lastGoalKey = ''; state.riding = null; state.camLift = 0;
   state.onGround = false; state.jumpQueued = false; state.jumpBuf = 0; physAcc = 0;
   resetMovers();
   initObjectives(w, sv);
   initToys(w, sv);
+  initArsenal(w, sv);
   state.won = !!objDone('G');
   activeCam = playCam;
   orbit.enabled = false;
@@ -2600,6 +2740,7 @@ function startGame(fresh = false) {
   else toast(w.name, 'Sammle die Glitzersplitter und zerstöre das Fusselnest.', 3.5);
 }
 function clearWorldDynamic() {
+  disposeArsenal();
   disposeToys();
   for (const e of [...enemies]) removeEnemy(e);
   for (const c of crumbs) scene.remove(c.mesh);
@@ -2621,7 +2762,7 @@ function setMode(m) {
   if (m === 'menu' || m === 'calib' || m === 'foto') resetMovers();
   $('touch').hidden = !(isTouch && m === 'play');
   if (m === 'foto') { $('foto-title').focus({ preventScroll: true }); }
-  if (m !== 'play') engineStop();
+  if (m !== 'play') { engineStop(); resetTouchInput(); }
   if (m !== 'play' && document.pointerLockElement) document.exitPointerLock();
 }
 
@@ -2697,6 +2838,9 @@ addEventListener('keydown', e => {
   }
   if (state.mode === 'play') {
     if (e.code === 'KeyR') reload();
+    const slot = /^(?:Digit|Numpad)([1-6])$/.exec(e.code);
+    if (slot && !e.repeat) switchWeapon(WEAPON_IDS[slot[1] - 1]);
+    if (e.code === 'KeyQ' && !e.repeat) switchWeapon('last');
     if (e.code === 'Escape' || e.code === 'KeyP') pause();
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) queueJump(); }
     if (e.code === 'KeyE' && !e.repeat) fireHook();
@@ -2711,9 +2855,14 @@ addEventListener('blur', () => { keys.clear(); mouseDown = false; resetTouchInpu
 // Maus: mit Pointer-Lock frei umsehen; sonst ziehen zum Umsehen, Klick schießt
 let drag = null;
 addEventListener('contextmenu', e => e.preventDefault());
+let wheelT = 0;
 canvas.addEventListener('wheel', e => {
-  if (state.mode !== 'play' || state.view !== 'tp') return;
+  if (state.mode !== 'play') return;
   e.preventDefault();
+  if (state.view !== 'tp') {   // Ich-Sicht: Waffe weiter oder zurück
+    if (e.deltaY && performance.now() - wheelT >= 120) { wheelT = performance.now(); switchWeapon(Math.sign(e.deltaY)); }
+    return;
+  }
   state.camDist = THREE.MathUtils.clamp(state.camDist * (e.deltaY > 0 ? 1.12 : 1 / 1.12), 0.03, state.riding ? 0.6 : 0.2);
 }, { passive: false });
 canvas.addEventListener('mousedown', e => {
@@ -2746,18 +2895,59 @@ function look(dx, dy, sens = 0.0022, touch = false) {
   state.pitch = THREE.MathUtils.clamp(state.pitch - dy * k * (settings.invertY ? -1 : 1), -1.5, 1.5);
 }
 
-// Touch: links Stick, rechts Umsehen
-const touchState = { stickId: null, stickOrigin: null, move: new THREE.Vector2(), lookId: null, lookLast: null, firing: false, pinch: null };
+// Touch: links Stick, rechts Umsehen; Feuer- und Sprungfinger sehen dabei mit um (btnLook: Finger-ID → Knopf und letzte Stelle)
+const touchState = { stickId: null, stickOrigin: null, move: new THREE.Vector2(), defl: 0, run: false, runT: 0, lookId: null, lookLast: null, btnLook: new Map(), firing: false, pinch: null };
 const stick = $('t-stick'), knob = $('t-knob');
+const stickR = () => (matchMedia('(min-width: 768px) and (min-height: 600px)').matches ? 60 : 52);
+const inStickZone = (x, y) => (settings.lefty ? x > innerWidth * 0.55 : x < innerWidth * 0.45) && y > innerHeight * 0.3;
+const touchAt = (t, e) => ({ x: t.clientX, y: t.clientY, t: e.timeStamp });
+// Umsehen mit Beschleunigung (schnelles Wischen dreht weiter) und Bremse der Zielhilfe
+function touchLook(dx, dy, dtMs) {
+  const v = Math.hypot(dx, dy) / Math.max(8, dtMs);
+  const k = 1.6 * (1 + 0.9 * THREE.MathUtils.clamp((v - 0.4) / 1.6, 0, 1)) * aimAssist.slow;
+  look(dx * k, dy * k, 0.0022, true);
+}
+function dragLook(last, t, e) {
+  touchLook(t.clientX - last.x, t.clientY - last.y, e.timeStamp - last.t);
+  Object.assign(last, touchAt(t, e));
+}
+// Stick: Totzone 12 %, sanfte Kurve, der Ursprung folgt dem Daumen ab 1,25 Radien
+function moveStick(x, y) {
+  const R = stickR(), o = touchState.stickOrigin;
+  let dx = x - o.x, dy = y - o.y, l = Math.hypot(dx, dy);
+  if (l > 1.25 * R) { const k = 1 - 1.25 * R / l; o.x += dx * k; o.y += dy * k; dx = x - o.x; dy = y - o.y; l = 1.25 * R; }
+  const n = Math.min(1, l / R), m = n <= 0.12 ? 0 : Math.pow((n - 0.12) / 0.88, 1.4);
+  touchState.defl = n;
+  touchState.move.set(l ? dx / l * m : 0, l ? dy / l * m : 0);
+  // gespiegeltes #touch (Linkshänder): x-Werte gespiegelt setzen
+  const mir = settings.lefty;
+  stick.style.width = stick.style.height = 2 * R + 'px';
+  stick.style.left = (mir ? innerWidth - o.x : o.x) - R + 'px'; stick.style.top = o.y - R + 'px';
+  const c = l > R ? R / l : 1;
+  knob.style.transform = `translate(${(mir ? -dx : dx) * c}px, ${dy * c}px)`;
+}
+function releaseStick() {
+  touchState.stickId = null; touchState.move.set(0, 0); touchState.defl = 0; touchState.runT = 0; touchState.run = false;
+  stick.style.display = 'none'; stick.classList.remove('run'); knob.style.transform = '';
+}
+// Finger, die ohne touchend verschwunden sind, aufräumen
+function pruneTouches(e) {
+  const live = new Set([...e.touches].map(t => t.identifier));
+  for (const t of e.changedTouches) live.delete(t.identifier);   // neu aufgesetzt: eine gleiche alte ID ist tot
+  if (touchState.stickId !== null && !live.has(touchState.stickId)) releaseStick();
+  if (touchState.lookId !== null && !live.has(touchState.lookId)) { touchState.lookId = null; touchState.pinch = null; }
+  if (touchState.pinch && !live.has(touchState.pinch.b)) touchState.pinch = null;
+  for (const id of [...touchState.btnLook.keys()]) if (!live.has(id)) liftBtn(id);
+}
 canvas.addEventListener('touchstart', e => {
   if (state.mode !== 'play') return;
-  audio();
+  audio(); pruneTouches(e);
   for (const t of e.changedTouches) {
-    if (t.clientX < innerWidth * 0.45 && touchState.stickId === null) {
+    if (touchState.stickId === null && inStickZone(t.clientX, t.clientY)) {
       touchState.stickId = t.identifier; touchState.stickOrigin = { x: t.clientX, y: t.clientY };
-      stick.style.display = 'block'; stick.style.left = (t.clientX - 55) + 'px'; stick.style.top = (t.clientY - 55) + 'px';
+      stick.style.display = 'block'; moveStick(t.clientX, t.clientY);
     } else if (touchState.lookId === null) {
-      touchState.lookId = t.identifier; touchState.lookLast = { x: t.clientX, y: t.clientY };
+      touchState.lookId = t.identifier; touchState.lookLast = touchAt(t, e);
     } else if (!touchState.pinch && state.view === 'tp' && t.identifier !== touchState.stickId) {
       // zweiter Finger rechts: Kneifen zoomt die Verfolgerkamera
       const a = [...e.touches].find(x => x.identifier === touchState.lookId);
@@ -2769,11 +2959,7 @@ canvas.addEventListener('touchstart', e => {
 canvas.addEventListener('touchmove', e => {
   for (const t of e.changedTouches) {
     if (t.identifier === touchState.stickId) {
-      let dx = t.clientX - touchState.stickOrigin.x, dy = t.clientY - touchState.stickOrigin.y;
-      const l = Math.hypot(dx, dy), max = 45;
-      if (l > max) { dx *= max / l; dy *= max / l; }
-      touchState.move.set(dx / max, dy / max);
-      knob.style.left = (32 + dx) + 'px'; knob.style.top = (32 + dy) + 'px';
+      moveStick(t.clientX, t.clientY);
     } else if (touchState.pinch && (t.identifier === touchState.lookId || t.identifier === touchState.pinch.b)) {
       const a = [...e.touches].find(x => x.identifier === touchState.lookId), b = [...e.touches].find(x => x.identifier === touchState.pinch.b);
       if (a && b) {
@@ -2781,22 +2967,21 @@ canvas.addEventListener('touchmove', e => {
         if (touchState.pinch.d > 1 && d > 1) state.camDist = THREE.MathUtils.clamp(state.camDist * touchState.pinch.d / d, 0.03, state.riding ? 0.6 : 0.2);
         touchState.pinch.d = d;
       }
-      if (t.identifier === touchState.lookId) touchState.lookLast = { x: t.clientX, y: t.clientY };
+      if (t.identifier === touchState.lookId) touchState.lookLast = touchAt(t, e);
     } else if (t.identifier === touchState.lookId) {
-      look((t.clientX - touchState.lookLast.x) * 1.6, (t.clientY - touchState.lookLast.y) * 1.6, 0.0022, true);
-      touchState.lookLast = { x: t.clientX, y: t.clientY };
+      dragLook(touchState.lookLast, t, e);
     }
   }
   e.preventDefault();
 }, { passive: false });
 const endTouch = e => {
   for (const t of e.changedTouches) {
-    if (t.identifier === touchState.stickId) { touchState.stickId = null; touchState.move.set(0, 0); stick.style.display = 'none'; knob.style.left = knob.style.top = '32px'; }
+    if (t.identifier === touchState.stickId) releaseStick();
     if (touchState.pinch && (t.identifier === touchState.lookId || t.identifier === touchState.pinch.b)) {
       if (t.identifier === touchState.lookId) touchState.lookId = touchState.pinch.b;   // der andere Finger übernimmt das Umsehen
       touchState.pinch = null;
       const rest = [...e.touches].find(x => x.identifier === touchState.lookId && x !== t);
-      if (rest) touchState.lookLast = { x: rest.clientX, y: rest.clientY }; else touchState.lookId = null;
+      if (rest) touchState.lookLast = touchAt(rest, e); else touchState.lookId = null;
       continue;
     }
     if (t.identifier === touchState.lookId) touchState.lookId = null;
@@ -2805,26 +2990,124 @@ const endTouch = e => {
 canvas.addEventListener('touchend', endTouch);
 canvas.addEventListener('touchcancel', endTouch);
 function resetTouchInput() {
-  touchState.firing = false; touchState.move.set(0, 0);
-  touchState.stickId = touchState.lookId = null; touchState.pinch = null;
+  touchState.firing = false; touchState.btnLook.clear(); releaseStick();
+  touchState.lookId = null; touchState.pinch = null;
   keys.delete('Space');
-  stick.style.display = 'none'; knob.style.left = knob.style.top = '32px';
+  for (const b of document.querySelectorAll('.tbtn.down')) b.classList.remove('down');
 }
-const holdBtn = (id, on, off) => {
+addEventListener('resize', resetTouchInput);
+addEventListener('orientationchange', resetTouchInput);
+document.addEventListener('visibilitychange', resetTouchInput);
+// Ein Finger verlässt seinen Knopf (losgelassen oder abgebrochen); erst der letzte lässt den Knopf los
+function liftBtn(id) {
+  const f = touchState.btnLook.get(id);
+  if (!f) return;
+  touchState.btnLook.delete(id);
+  if ([...touchState.btnLook.values()].some(o => o.el === f.el)) return;
+  f.el.classList.remove('down'); f.off?.();
+}
+// Knopf mit Umsehen: der Finger dreht die Sicht auch weit neben dem Knopf weiter, bis er abhebt
+const lookBtn = (id, on, off) => {
   const el = $(id);
-  el.addEventListener('touchstart', e => { e.preventDefault(); audio(); on(); }, { passive: false });
-  el.addEventListener('touchend', e => { e.preventDefault(); off?.(); }, { passive: false });
-  el.addEventListener('touchcancel', e => { off?.(); });
+  el.addEventListener('touchstart', e => {
+    e.preventDefault(); audio(); pruneTouches(e);
+    for (const t of e.changedTouches) touchState.btnLook.set(t.identifier, { el, off, ...touchAt(t, e) });
+    el.classList.add('down'); on();
+  }, { passive: false });
+  el.addEventListener('touchmove', e => {
+    e.preventDefault();
+    for (const t of e.changedTouches) { const f = touchState.btnLook.get(t.identifier); if (f) dragLook(f, t, e); }
+  }, { passive: false });
+  const end = e => { if (e.cancelable) e.preventDefault(); for (const t of e.changedTouches) liftBtn(t.identifier); };
+  el.addEventListener('touchend', end, { passive: false });
+  el.addEventListener('touchcancel', end);
   el.addEventListener('click', () => { on(); off?.(); });
 };
-holdBtn('t-fire', () => { touchState.firing = true; }, () => { touchState.firing = false; });
-holdBtn('t-jump', () => { keys.add('Space'); queueJump(); }, () => keys.delete('Space'));
+const holdBtn = (id, on) => {
+  const el = $(id);
+  el.addEventListener('touchstart', e => { e.preventDefault(); audio(); el.classList.add('down'); on(); }, { passive: false });
+  el.addEventListener('touchend', e => { e.preventDefault(); el.classList.remove('down'); }, { passive: false });
+  el.addEventListener('touchcancel', () => el.classList.remove('down'));
+  el.addEventListener('click', on);
+};
+lookBtn('t-fire', () => { touchState.firing = true; }, () => { touchState.firing = false; });
+lookBtn('t-jump', () => { keys.add('Space'); queueJump(); }, () => keys.delete('Space'));
 holdBtn('t-reload', () => reload());
+holdBtn('t-weapon', () => { if (typeof switchWeapon === 'function') switchWeapon(1); });
 holdBtn('t-hook', () => fireHook());
-holdBtn('t-glide', () => { if (state.tools.glider && !state.onGround && hook.s !== 'fest') queueJump(); });
 holdBtn('t-view', () => toggleView());
 holdBtn('t-toy', () => toyAction());
 holdBtn('t-pause', () => pause());
+
+// ---------------- Zielhilfe und Auto-Feuer (nur Touch, nicht beim Reiten) ----------------
+const AIM = { range: 0.6, cone: 1.6 * Math.PI / 180, pull: 6 * Math.PI / 180, rate: 0.35 };
+const aimRay = new THREE.Ray(), aimFwd = new THREE.Vector3(), aimTo = new THREE.Vector3(), aimEye = new THREE.Vector3(), aimBest = new THREE.Vector3();
+// Rückfallliste, falls aimTargets() (Waffen) fehlt
+function aimFallback() {
+  const out = enemies.map(e => ({ pos: e.pos, r: e.r * 1.15 }));
+  for (const o of state.world.objectives || []) if (o.type === 'nest' && !o.done) out.push({ pos: new THREE.Vector3(o.pos.x, o.pos.y + 0.0115, o.pos.z), r: 0.0138 });
+  const bs = bossToy();
+  if (bs) { const n = toySpheres(bs); for (let i = 0; i < n; i++) out.push({ pos: new THREE.Vector3(toySB[i].x, toySB[i].y, toySB[i].z), r: toySB[i].r }); }
+  return out;
+}
+const aimList = () => (typeof aimTargets === 'function' ? aimTargets() : aimFallback());
+// freie Sicht von from bis kurz vor die Zielkugel
+function aimClear(from, t) {
+  const d = from.distanceTo(t.pos);
+  aimRay.origin.copy(from); aimRay.direction.copy(t.pos).sub(from).divideScalar(d || 1);
+  return !state.world.collider.geometry.boundsTree.raycastFirst(aimRay, THREE.DoubleSide, 0, Math.max(0, d - t.r));
+}
+// Ziel mit dem kleinsten Winkel zu dir: { t, ang, dist }
+function aimPick(origin, dir) {
+  let best = null;
+  for (const t of aimList()) {
+    aimTo.copy(t.pos).sub(origin);
+    const dist = aimTo.length();
+    if (dist > AIM.range || dist < 1e-4) continue;
+    const ang = aimTo.angleTo(dir);
+    if (!best || ang < best.ang) best = { t, ang, dist };
+  }
+  return best;
+}
+const aimAssist = {
+  slow: 1, seen: false, seenT: 0, onT: 0,
+  // Schusshilfe (ruft tryFire auf): dir aufs nächste Ziel drehen, wenn es im 1,6°-Kegel liegt und frei ist
+  cone(origin, dir) {
+    const b = aimPick(origin, dir);
+    if (!b || b.ang > AIM.cone || !aimClear(origin, b.t)) return false;
+    dir.copy(b.t.pos).sub(origin).normalize();
+    return true;
+  },
+  update(dt) {
+    this.slow = 1;
+    const help = settings.aimAssist, auto = settings.autoFire;
+    if (!isTouch || !(help || auto) || state.riding || state.respawnT > 0) { this.onT = 0; this.seenT = 0; return; }
+    aimFwd.set(0, 0, -1).applyQuaternion(playCam.quaternion);
+    const b = aimPick(playCam.position, aimFwd);
+    this.seenT -= dt;
+    if (!b || b.ang > Math.max(AIM.pull, 2.5 * Math.atan(b.t.r / b.dist))) { this.onT = 0; return; }
+    // Sichtprüfung nur fürs beste Ziel, alle 0,1 s (bei Zielwechsel sofort)
+    if (this.seenT <= 0 || aimBest.distanceToSquared(b.t.pos) > 4e-4) { this.seenT = 0.1; eyePos(aimEye); this.seen = aimClear(aimEye, b.t); }
+    aimBest.copy(b.t.pos);
+    if (!this.seen) { this.onT = 0; return; }
+    const size = Math.atan(b.t.r / b.dist);
+    if (help) {
+      if (b.ang < 2.5 * size) this.slow = 0.55;
+      // Sog: nur solange ein Daumen arbeitet
+      if (b.ang < AIM.pull && b.ang > 1e-4 && (touchState.stickId !== null || touchState.lookId !== null || touchState.btnLook.size)) {
+        const k = Math.min(1, AIM.rate * (1 - b.ang / AIM.pull) * dt / b.ang);
+        aimTo.copy(b.t.pos).sub(playCam.position).normalize();
+        state.yaw += angDiff(Math.atan2(-aimTo.x, -aimTo.z), state.yaw) * k;
+        state.pitch += (Math.asin(aimTo.y) - state.pitch) * k;
+      }
+    }
+    // Auto-Feuer: 0,15 s im Kegel (oder Fadenkreuz auf dem Ziel); nie mit Sprengwaffen
+    const w = typeof WEAPONS !== 'undefined' ? WEAPONS[state.weapon] : null;
+    if (auto && (!w || w.auto) && b.ang <= Math.max(AIM.cone, 0.8 * size) && b.dist <= (w?.range ?? AIM.range)) {
+      if ((this.onT += dt) >= 0.15 && !touchState.firing) tryFire();
+    } else this.onT = 0;
+  },
+};
 
 
 // ---------------- Physik-Update ----------------
@@ -2868,8 +3151,11 @@ function resetMovers() {
   hook.s = 'idle'; hook.cd = 0; hook.ledge = null; hook.res = null; hook.valid = false; hook.blockT = 0;
   glide.on = false; glide.stallT = 0; glide.rate = 0; glide.roll = 0;
   mantle.on = false; mantle.cd = 0;
-  state.airT = 0;
+  state.airT = 0; state.landT = 0; noAirJump();
 }
+// Sprungzustand: coyote = Boden ohne Sprung verlassen, jumpCut = Sprung noch kürzbar, jumpY = Absprunghöhe (Schirm), chute = neu gedrückt
+Object.assign(state, { jumpCut: false, coyote: false, chute: false, jumpY: Infinity, landT: 0 });
+function noAirJump() { state.coyote = false; state.jumpCut = false; state.jumpY = Infinity; }
 
 // ---------- Kantengriff ----------
 function findLedgeAhead(bvh, dx, dz) {
@@ -2896,6 +3182,7 @@ function startMantle(t) {
   mantle.to.set(t.x, t.y + 0.0005, t.z);
   state.vel.set(0, 0, 0); state.jumpQueued = false; state.jumpBuf = 0; state.onGround = false;
   if (glide.on) closeGlide();
+  noAirJump();
   if (t.y - state.pos.y > 0.006) sfx.mantle();
 }
 function stepMantle(h, bvh) {
@@ -3062,6 +3349,7 @@ function groundWithin(bvh, d) {
   return !!bvh.raycastFirst(hkRay, THREE.DoubleSide, 0, d);
 }
 function openGlide(bvh) {
+  noAirJump();
   glide.on = true; glide.heading = state.yaw; glide.stallT = 0; glide.rate = 0;
   glide.v = THREE.MathUtils.clamp(Math.hypot(state.vel.x, state.vel.z) + 0.4, 0.4, GLIDER.speed);
   state.gliding = false; sfx.pick();
@@ -3120,8 +3408,13 @@ function stepGlide(h, bvh) {
 function stepPlayer(h) {
   const bvh = state.world.collider.geometry.boundsTree;
   if (state.respawnT > 0) return;
+  // Rennen per Stick: am Rand 0,15 s halten, der Ring zeigt es an
+  touchState.runT = touchState.defl >= 0.92 ? touchState.runT + h : 0;
+  const run = touchState.runT >= 0.15 - 1e-9;
+  if (run !== touchState.run) { touchState.run = run; stick.classList.toggle('run', run); }
   if (state.riding) {   // Reiten: die Spielerkapsel ruht, der Sitz folgt dem Spielzeug (stepToysPhysics)
     state.jumpQueued = false; state.jumpBuf = 0; state.vel.set(0, 0, 0); state.moving = false; state.sprinting = false; state.onGround = true; state.fallSpeed = 0;
+    noAirJump();
     return;
   }
   fwd.set(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
@@ -3133,11 +3426,11 @@ function stepPlayer(h) {
   if (keys.has('KeyA')) move.sub(right);
   if (keys.has('ArrowLeft')) state.yaw += 2.2 * h;
   if (keys.has('ArrowRight')) state.yaw -= 2.2 * h;
-  if (touchState.move.lengthSq() > 0.01) { move.addScaledVector(fwd, -touchState.move.y).addScaledVector(right, touchState.move.x); }
+  if (touchState.move.lengthSq() > 1e-6) { move.addScaledVector(fwd, -touchState.move.y).addScaledVector(right, touchState.move.x); }
   const ml = move.length(); if (ml > 1) move.divideScalar(ml);
-  const sprint = !state.carrying && (keys.has('ShiftLeft') || keys.has('ShiftRight') || (isTouch && touchState.move.length() > 0.95));
+  const sprint = !state.carrying && (keys.has('ShiftLeft') || keys.has('ShiftRight') || touchState.run);
   const speed = sprint ? P.sprint : P.walk;
-  const airControl = state.onGround ? 1 : 0.75;
+  const airControl = state.onGround ? 1 : 0.9;
   state.moving = ml > 0.1; state.sprinting = sprint;
   hook.cd = Math.max(0, hook.cd - h); mantle.cd = Math.max(0, mantle.cd - h);
 
@@ -3151,11 +3444,16 @@ function stepPlayer(h) {
   if (state.jumpBuf > 0) { state.jumpBuf -= h; if (state.jumpBuf <= 0) state.jumpQueued = false; }
   if (mantle.on) { stepMantle(h, bvh); return; }
   if (hook.s === 'fly') { hook.flyT -= h; if (hook.flyT <= 0) attachHook(); }
-  if (hook.s === 'fest') { stepHooked(h, bvh); return; }
-  if (state.onGround) state.airT = 0; else state.airT += h;
+  if (hook.s === 'fest') { noAirJump(); stepHooked(h, bvh); return; }
+  if (state.onGround) { state.airT = 0; state.coyote = true; state.chute = false; state.jumpY = state.pos.y; } else state.airT += h;
 
   // Kantengriff: Sprungtaste gehalten und Bewegung zur Wand
   if ((!state.onGround || state.jumpQueued) && tryMantle(bvh)) return;
+  // Springen: Flanke aus jumpQueued, auch noch 0,07 s nach einer Kante (vor dem Gleiter)
+  if (state.jumpQueued && (state.onGround || (state.coyote && state.airT < 0.07 && state.vel.y <= 0))) {
+    state.vel.y = P.jump; state.onGround = false; state.jumpQueued = false; state.jumpBuf = 0;
+    state.coyote = false; state.jumpCut = true; state.jumpY = state.pos.y; state.chute = false;
+  } else if (state.jumpQueued && !state.onGround) state.chute = true;
   // Gleiter: Tipp in der Luft klappt auf und zu
   const inUp = updraftLift(state.pos) > 0;
   if (state.tools.glider && state.jumpQueued && !state.onGround && (state.airT >= 0.06 || inUp)) {
@@ -3164,13 +3462,17 @@ function stepPlayer(h) {
   }
   if (glide.on) { stepGlide(h, bvh); return; }
 
-  // Springen: Flanke aus jumpQueued; Schirm (ohne Gleiter): in der Luft, fallend, Leertaste gehalten
-  if (state.jumpQueued && state.onGround) {
-    state.vel.y = P.jump; state.onGround = false; state.jumpQueued = false; state.jumpBuf = 0;
+  // Variable Höhe: früh losgelassen wird der Aufstieg gekappt
+  if (state.jumpCut) {
+    if (state.vel.y <= 0) state.jumpCut = false;
+    else if (!keys.has('Space') && state.vel.y > 0.45) { state.vel.y = 0.45; state.jumpCut = false; }
   }
+  // Schirm (ohne Gleiter): in der Luft, fallend, Leertaste gehalten; erst unter der Absprunghöhe oder nach neuem Druck
   const lift = updraftLift(state.pos) * 0.5;
   if (inUp && !state.upHint && state.tools.glider) { state.upHint = true; toast('Aufwind', 'Gleiter öffnen: Aufwind trägt dich hoch', 3); }
-  state.gliding = !state.tools.glider && !state.onGround && keys.has('Space') && (state.vel.y < 0 || lift > 0);
+  if (!keys.has('Space')) state.chute = false;
+  state.gliding = !state.tools.glider && !state.onGround && keys.has('Space') && (state.vel.y < 0 || lift > 0) && (state.chute || state.pos.y < state.jumpY);
+  if (state.gliding) state.chute = true;
   if (state.gliding && lift > 0) state.vel.y = Math.max(state.vel.y, lift - P.glideTerminal + P.gravity * h);
   const term = state.gliding ? P.glideTerminal : P.terminal;
 
@@ -3178,7 +3480,15 @@ function stepPlayer(h) {
   const wasGround = state.onGround, vyBefore = state.vel.y;
   stepBody(bvh, playerBody, hdv, h, term);
   if (!wasGround && state.onGround && vyBefore < -1.0) blip('sine', 120, 60, 0.08, 0.06);
+  if (!wasGround && state.onGround && vyBefore < -0.6) { addPuff(state.pos, 0xd8cfba, 8, 0.0008, 0.03); state.landT = 0.15; }
   state.fallSpeed = -state.vel.y;
+}
+
+// Landung: die Kamera sackt 1,2 mm ein und federt in 0,15 s zurück
+function landDip(dt) {
+  if (state.landT <= 0 || reducedMotion()) return 0;
+  state.landT = Math.max(0, state.landT - dt);
+  return 0.0012 * Math.sin(Math.PI * (1 - state.landT / 0.15));
 }
 
 // Kamera, Kopfwippen, Waffe: einmal pro Bild
@@ -3194,7 +3504,10 @@ function updateView(dt) {
   glide.fov += (fovT - glide.fov) * Math.min(1, dt * 4);
   if (Math.abs(playCam.fov - glide.fov) > 0.01) { playCam.fov = glide.fov; playCam.updateProjectionMatrix(); }
   const shake = gl && glide.stallT > 0 ? (Math.random() - 0.5) * 0.02 : 0;
-  playCam.rotation.set(state.pitch + shake, state.yaw, glide.roll, 'YXZ');
+  const damp = Math.exp(-12 * dt);
+  camKick.p *= damp; camKick.y *= damp; boomShake *= Math.exp(-9 * dt);
+  const sh = reducedMotion() ? 0 : boomShake, st = performance.now() / 1000;
+  playCam.rotation.set(state.pitch + shake + camKick.p + sh * Math.sin(st * 71), state.yaw + camKick.y + sh * Math.sin(st * 53 + 1), glide.roll + sh * 0.6 * Math.sin(st * 61 + 2), 'YXZ');
   if (state.view === 'fp') {
     playCam.position.set(state.pos.x, state.pos.y + P.eye + bobY, state.pos.z);
   } else {
@@ -3215,11 +3528,20 @@ function updateView(dt) {
     const dist = hit ? Math.max(hit.distance * 0.5, hit.distance - 0.004) : want;
     playCam.position.copy(camAim).addScaledVector(viewRay.direction, dist);
   }
+  playCam.position.y -= landDip(dt);
   const lowered = gl || mantle.on;
   gun.visible = state.view === 'fp';
-  gun.position.x = 0.0042 * Math.min(1, 0.55 + 0.45 * playCam.aspect) + Math.cos(state.bob * 0.5) * 0.00015;
+  gun.position.x = 0.0042 * Math.min(1, 0.1 + 0.9 * playCam.aspect) + Math.cos(state.bob * 0.5) * 0.00015;
+  gun.scale.setScalar(0.6 * Math.min(1, 0.55 + 0.45 * playCam.aspect));   // Handy hochkant: etwas kleiner und mittiger
   gun.position.y += ((lowered ? -0.0075 : -0.0037 + Math.abs(Math.sin(state.bob * 0.5)) * 0.00012) - gun.position.y) * Math.min(1, dt * 12);
-  gun.position.z += (GUN_Z - gun.position.z) * Math.min(1, dt * 18);
+  gunKick *= Math.exp(-dt * 14);
+  gun.position.z = GUN_Z + gunKick;
+  // Wechsel: die neue Waffe kommt von unten; Nachladen: Waffe kippt weg
+  const W = WEAPONS[state.weapon], m = gunModels[state.weapon], v = W.view;
+  const dip = state.swapT > 0 ? state.swapT / SWAP_TIME : 0;
+  const rl = state.reloading > 0 ? Math.sin(Math.PI * THREE.MathUtils.clamp(1 - state.reloading / W.reload, 0, 1)) : 0;
+  m.position.set(v.p[0], v.p[1] - 0.01 * dip - 0.0012 * rl, v.p[2]);
+  m.rotation.set(v.r[0] - 0.7 * dip + 0.25 * rl + gunKick * 45, v.r[1], v.r[2] - 0.35 * rl);
   updateHands(dt);
 }
 
@@ -3238,6 +3560,7 @@ function stepPhysics(dt) {
   while (physAcc >= PHYS_DT && n < MAX_PHYS_STEPS) {
     stepPlayer(PHYS_DT);
     stepToysPhysics(PHYS_DT);
+    stepShots(PHYS_DT);
     for (const e of enemies) stepEnemyPhysics(e, PHYS_DT);
     physAcc -= PHYS_DT; n++;
   }
@@ -3248,6 +3571,7 @@ function stepPhysics(dt) {
 
 
 function stepEffects(dt) {
+  stepWeaponFx(dt);
   for (const f of [...effects]) {
     f.life -= dt;
     const k = Math.max(0, f.life / f.max);
@@ -3372,8 +3696,9 @@ function stepCrumbs(dt) {
     c.mesh.position.y += Math.sin(c.t * 3) * 0.000004;
     if (c.mesh.position.distanceTo(pc) < 0.012) {
       if (c.kind === 'kissen') {
-        if (state.ammoRes >= 96) continue;
-        state.ammoRes = Math.min(96, state.ammoRes + 16); toast('Nadelkissen! +16 Nadeln', '', 1.2);
+        const n = state.wp.nadel;
+        if (n.res >= WEAPONS.nadel.max) continue;
+        n.res = Math.min(WEAPONS.nadel.max, n.res + 16); toast('Nadelkissen! +16 Nadeln', '', 1.2);
       } else {
         if (state.hp >= 100) continue;   // bleibt liegen, bis man sie braucht
         state.hp = Math.min(100, state.hp + 20); toast('Keksbrösel! +20 Lebenskraft', '', 1.2);
@@ -3470,7 +3795,8 @@ function stepEnemies(dt) {
 function die() {
   if (state.respawnT > 0) return;
   state.deaths++; state.respawnT = 1.5; state.hp = 0;
-  releaseHook(false); resetMovers(); state.vel.set(0, 0, 0);
+  releaseHook(false); resetMovers(); state.vel.set(0, 0, 0); resetTouchInput();
+  clearShots(); resetWeaponState();
   for (const t of toyList()) { if (t.state !== 'schlaf') sleepToy(t, 'tod'); t.pending = 0; if (t.id === 'knirsch' && !t.tamed) t.hp = t.maxHp; }
   if (state.carrying) { state.carrying.mesh.visible = true; state.carrying = null; }
   toast('Plattgefusselt', 'Zurück im Lager. Der Fortschritt bleibt.', 1.5);
@@ -3498,76 +3824,948 @@ function toLager() {
   if (state.carrying) { state.carrying.mesh.visible = true; state.carrying = null; }
 }
 
+const glowTex = canvasTex(64, 64, g => {
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.4)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+});
+glowTex.wrapS = glowTex.wrapT = THREE.ClampToEdgeWrapping;
+// ---------------- Waffen: Modelle (Ego-Sicht, Figur, Fundorte teilen die Geometrien) ----------------
+// Je Waffe höchstens zwei Meshes (matt, Metall) mit Vertexfarben; Koordinaten wie die Nadelschleuder: Lauf nach −z, Griff unten um (0, −0.003, 0.002)
+var weaponGeos = {};
+function partList() {
+  const lists = [[], []];
+  const put = (i, geo, hex, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1]) => {
+    const g = tint(geo, hex);
+    g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), new THREE.Vector3(...s)));
+    lists[i].push(g);
+  };
+  return {
+    matt: (...a) => put(0, ...a), metall: (...a) => put(1, ...a),
+    merge: () => lists.map(l => { const g = mergeGeometries(l, false); l.forEach(x => x.dispose()); return g; }),
+  };
+}
+const rodGeo = (r0, r1, len, seg = 10, open = false) => new THREE.CylinderGeometry(r0, r1, len, seg, 1, open).rotateX(-Math.PI / 2);   // längs z, r0 vorn
+const clipGeo = (pts, r) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), false, 'catmullrom', 0.15), 48, r, 5);
+function grip(P0, hex, cap) {   // Griffstummel unter der Waffe
+  P0.matt(new THREE.CylinderGeometry(0.00095, 0.00085, 0.0046, 8), hex, [0, -0.0032, 0.0025], [-0.3, 0, 0]);
+  P0.matt(new THREE.CylinderGeometry(0.001, 0.001, 0.0007, 10), cap, [0, -0.0055, 0.0032], [-0.3, 0, 0]);
+}
+const WEAPON_BUILD = {
+  // blaue Wäscheklammer, quer als Gabel, mit dickem rotem Gummiring
+  gummi(B) {
+    for (const s of [-1, 1]) {
+      B.matt(roundBox(0.0012, 0.0016, 0.0094, 0.0004), '#2f8fd8', [s * 0.00175, 0.0003, -0.0028], [0, -s * 0.2, 0]);
+      B.matt(roundBox(0.0016, 0.0022, 0.0011, 0.0004), '#57b4f0', [s * 0.0027, 0.0003, -0.0072], [0, -s * 0.2, 0]);
+      B.matt(clipGeo([[s * 0.0029, 0.0011, -0.0072], [s * 0.0014, 0.0012, -0.0035], [0, 0.0013, -0.0012]], 0.00033), '#e8403a');
+      B.matt(clipGeo([[s * 0.0029, -0.0003, -0.0072], [s * 0.0016, 0.0009, -0.0045], [0, 0.0012, -0.0022]], 0.0002), '#ffd23a');
+    }
+    B.metall(new THREE.TorusGeometry(0.0012, 0.00026, 6, 14), '#cfd5dc', [0, 0.0003, 0.0001], [Math.PI / 2, 0, 0]);
+    B.matt(roundBox(0.0042, 0.0018, 0.0028, 0.0006), '#2477ba', [0, 0, 0.0016]);
+    B.matt(new THREE.SphereGeometry(0.0007, 8, 6), '#e8403a', [0, 0.0013, -0.0011]);
+    B.matt(clipGeo([[-0.003, 0.001, -0.0074], [-0.0012, 0.0024, -0.0068], [0.0012, 0.0024, -0.0068], [0.003, 0.001, -0.0074]], 0.00045), '#ffd23a');   // quer gespanntes Band
+    grip(B, '#3fae5a', '#2b2622');
+  },
+  // Radiergummi (rosa/blau) als Gehäuse, zwei große Büroklammern als Läufe
+  klammer(B) {
+    B.matt(roundBox(0.0042, 0.0028, 0.0042, 0.0008), '#ff86a8', [0, -0.0002, -0.0018]);
+    B.matt(roundBox(0.0042, 0.0028, 0.0038, 0.0008), '#3f78c8', [0, -0.0002, 0.0022]);
+    B.matt(roundBox(0.0044, 0.003, 0.0012, 0.0003), '#fbf3dc', [0, -0.0002, 0.0003]);
+    for (const x of [-0.0012, 0.0012]) {
+      const k = 0.00052;
+      B.metall(clipGeo([[x - k, 0.0016, 0.002], [x - k, 0.0015, -0.008], [x, 0.0015, -0.0094], [x + k, 0.0015, -0.008], [x + k, 0.0016, -0.0005], [x, 0.0017, 0.0004], [x - k * 0.2, 0.0016, -0.006]], 0.00024), '#eef2f8');
+    }
+    B.metall(new THREE.TorusGeometry(0.0013, 0.0004, 6, 16), '#d8a23a', [-0.0024, -0.0002, 0.0022], [0, Math.PI / 2, 0]);   // Heftzwecken-Spule
+    B.metall(new THREE.CylinderGeometry(0.0009, 0.0009, 0.0008, 12), '#d8a23a', [-0.0024, -0.0002, 0.0022], [0, 0, Math.PI / 2]);
+    grip(B, '#2b2622', '#ff86a8');
+  },
+  // gestreifter Strohhalm auf Korkblock, Glasmurmeln im Vorrat
+  murmel(B) {
+    for (let i = 0; i < 8; i++) B.matt(rodGeo(0.00155, 0.00155, 0.00135, 14, true), i % 2 ? '#fbf6ec' : '#e0453c', [0, 0.0006, -0.0085 + i * 0.00135]);
+    B.matt(new THREE.TorusGeometry(0.00158, 0.00024, 6, 16), '#e0453c', [0, 0.0006, -0.0092]);
+    B.matt(new THREE.CircleGeometry(0.00145, 12).rotateY(Math.PI), '#3a1512', [0, 0.0006, -0.0089]);
+    B.matt(roundBox(0.0036, 0.0022, 0.0046, 0.0009), '#b98a54', [0, -0.0012, 0.0012]);
+    B.matt(new THREE.TorusGeometry(0.0017, 0.0003, 6, 16), '#5a3d26', [0, 0.0006, -0.0012]);
+    B.matt(new THREE.SphereGeometry(0.00165, 16, 12), '#2f86ff', [0, 0.0028, 0.0006]);
+    B.matt(new THREE.SphereGeometry(0.00045, 8, 6), '#e8f6ff', [-0.0006, 0.0039, 0.0014]);
+    B.matt(new THREE.SphereGeometry(0.0012, 12, 10), '#3fd0a0', [0.0005, 0.0021, 0.0028]);
+    B.metall(new THREE.TorusGeometry(0.0018, 0.00022, 5, 14), '#cfd5dc', [0, 0.0015, 0.0006], [Math.PI / 2, 0, 0]);
+    grip(B, '#8a5a34', '#2b2622');
+  },
+  // offene Streichholzschachtel mit Knallerbsen in der Lade
+  knall(B) {
+    B.matt(roundBox(0.0058, 0.0026, 0.0056, 0.0003), '#e8b52e', [0, -0.0004, 0.0016]);
+    B.matt(roundBox(0.0048, 0.0004, 0.0046, 0.0001), '#c8372e', [0, 0.00105, 0.0016]);
+    B.matt(roundBox(0.0034, 0.0003, 0.0018, 0.0001), '#fbf3dc', [0, 0.00135, 0.0016]);
+    for (const x of [-0.003, 0.003]) B.matt(roundBox(0.0003, 0.0018, 0.005, 0.0001), '#5a2a20', [x, -0.0004, 0.0016]);
+    B.matt(roundBox(0.0052, 0.0006, 0.0052, 0.0002), '#d9c9a0', [0, -0.0012, -0.0034]);   // Lade
+    for (const x of [-0.0025, 0.0025]) B.matt(roundBox(0.0004, 0.0018, 0.0052, 0.0001), '#e6d8b2', [x, -0.0004, -0.0034]);
+    B.matt(roundBox(0.0052, 0.0018, 0.0004, 0.0001), '#e6d8b2', [0, -0.0004, -0.006]);
+    for (const [x, y, z, c] of [[-0.0013, 0, -0.0046, '#fbf6ec'], [0.0012, 0, -0.0048, '#ff9ab0'], [0, 0, -0.003, '#fbf6ec'], [-0.0014, 0, -0.0016, '#ff9ab0'], [0.0014, 0, -0.0019, '#fbf6ec'], [0, 0.001, -0.0042, '#fbf6ec']]) {
+      B.matt(new THREE.SphereGeometry(0.00095, 10, 8), c, [x, y, z]);
+      B.matt(new THREE.ConeGeometry(0.0003, 0.0009, 6), c, [x, y + 0.0011, z], [0.3, 0, x * 200]);
+    }
+    B.metall(clipGeo([[-0.0031, 0.0012, 0.0042], [-0.0031, 0.0013, -0.001], [0, 0.0015, -0.0014], [0.0031, 0.0013, -0.001], [0.0031, 0.0012, 0.0042]], 0.00022), '#d5dbe2');   // Haltebügel
+    grip(B, '#7a4a9a', '#2b2622');
+  },
+  // Brausetabletten-Röhrchen mit Spitze und Papierflossen
+  brause(B) {
+    B.matt(rodGeo(0.0023, 0.0023, 0.0096, 16), '#ff7a1e', [0, 0.0009, -0.0028]);
+    for (const [z, l, c] of [[-0.0058, 0.0012, '#fbf6ec'], [-0.0035, 0.0006, '#ffd23a'], [-0.0002, 0.0012, '#fbf6ec']]) B.matt(rodGeo(0.00237, 0.00237, l, 16), c, [0, 0.0009, z]);
+    B.matt(rodGeo(0.0001, 0.0024, 0.0028, 16), '#d8322c', [0, 0.0009, -0.009]);
+    B.matt(rodGeo(0.0025, 0.0025, 0.0009, 16), '#c8500a', [0, 0.0009, 0.0024]);
+    B.matt(new THREE.CircleGeometry(0.0011, 12), '#2b2622', [0, 0.0009, 0.00287]);
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2;
+      B.matt(roundBox(0.00025, 0.0024, 0.0028, 0.0001), i % 2 ? '#fbf6ec' : '#d8322c', [-Math.sin(a) * 0.0031, 0.0009 + Math.cos(a) * 0.0031, 0.001], [-0.0, 0, a]);
+    }
+    B.metall(new THREE.TorusGeometry(0.0025, 0.0003, 6, 18), '#cfd5dc', [0, 0.0009, -0.0014]);
+    grip(B, '#2f6f70', '#2b2622');
+  },
+};
+function makeWeapon(id) {
+  const g = id === 'nadel' ? makeSling() : new THREE.Group();
+  if (id !== 'nadel') {
+    const geos = weaponGeos[id] || (weaponGeos[id] = (() => { const B = partList(); WEAPON_BUILD[id](B); return B.merge(); })());
+    g.add(new THREE.Mesh(geos[0], MATK.matt), new THREE.Mesh(geos[1], MATK.metall));
+  }
+  const muzzle = new THREE.Object3D(); muzzle.position.set(0, ...WEAPONS[id].muzzle); g.add(muzzle);
+  g.userData.muzzle = muzzle;
+  return g;
+}
+// Ego-Waffen: alle einmal in gun, gezeigt wird nur die aktive
+const gunModels = { nadel: gunSling };
+gunSling.userData.muzzle = new THREE.Object3D(); gunSling.userData.muzzle.position.set(0, ...WEAPONS.nadel.muzzle); gunSling.add(gunSling.userData.muzzle);
+for (const id of WEAPON_IDS) {
+  if (id !== 'nadel') { gunModels[id] = makeWeapon(id); gun.add(gunModels[id]); }
+  const v = WEAPONS[id].view, m = gunModels[id];
+  m.position.set(...v.p); m.scale.setScalar(v.s); m.rotation.set(...v.r); m.visible = id === 'nadel';
+}
+
+// ---------------- Waffen: Wechsel, Rückstoß, Anzeige ----------------
+const camKick = { p: 0, y: 0 };
+let boomShake = 0, gunKick = 0;
+const ownedWeapons = () => WEAPON_IDS.filter(id => state.wp[id].have);
+function showWeaponModel() {
+  const id = state.weapon;
+  for (const k of WEAPON_IDS) gunModels[k].visible = k === id;
+  for (const inst of [figInst, stage.inst]) {
+    const h = inst.j.weapons;
+    for (const k of WEAPON_IDS) h[k].visible = k === id;
+  }
+  fig.muzzle = figInst.j.weapons[id].userData.muzzle;
+  hands.left.base.set(...WEAPONS[id].hold);
+  const c = $('crosshair'); c.dataset.w = id;
+}
+// dir = +1/−1 (nächste/vorige vorhandene), 'last' oder ID; true bei Wechsel
+function switchWeapon(dir) {
+  const have = ownedWeapons();
+  let id = dir;
+  if (dir === 'last') id = state.lastWeapon;
+  else if (typeof dir === 'number') id = have[(have.indexOf(state.weapon) + Math.sign(dir) + have.length) % have.length];
+  if (!id || id === state.weapon || !state.wp[id]?.have) return false;
+  state.lastWeapon = state.weapon; state.weapon = id;
+  state.reloading = 0; state.emptyT = 0;
+  state.swapT = SWAP_TIME; state.fireCd = 0;
+  state.spread = WEAPONS[id].spread;
+  showWeaponModel();
+  sfx.swap();
+  return true;
+}
+const SWAP_TIME = 0.25;
+let wpHudKey = '';
+function updateWeaponHud() {
+  const id = state.weapon, W = WEAPONS[id];
+  const load = state.reloading > 0 ? (W.perShell ? `${state.ammo}+ / ${state.ammoRes}` : 'Lädt …') : `${state.ammo} / ${state.ammoRes}`;
+  $('ammo').textContent = load;
+  const have = ownedWeapons(), key = id + have.join();
+  if (key !== wpHudKey) {
+    wpHudKey = key;
+    $('wp-name').textContent = W.name;
+    $('wp-path').setAttribute('d', W.icon);
+    [...$('wp-dots').children].forEach((d, i) => { const w = WEAPON_IDS[i]; d.className = state.wp[w].have ? (w === id ? 'have on' : 'have') : ''; });
+    const t = $('t-weapon');
+    if (t) {
+      t.hidden = have.length < 2;
+      t.innerHTML = `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${W.icon}"/></svg>`;
+    }
+  }
+  $('crosshair').style.setProperty('--spread', (state.spread * (W.pellets ? 12 : 22)).toFixed(3));
+}
+let killTimer = 0;
+function markHit(kill) {
+  const c = $('crosshair');
+  c.classList.add('hit'); setTimeout(() => c.classList.remove('hit'), 90);
+  if (!kill) return;
+  c.classList.add('kill'); clearTimeout(killTimer); killTimer = setTimeout(() => c.classList.remove('kill'), 150);
+  sfx.kill();
+}
+
+// ---------------- Effekt-Pools: eine Punktwolke, Sprites, Ringe, Rußflecke, ein Licht ----------------
+// Alles wird einmal angelegt; im Spiel werden nur Werte geändert (keine neuen Geometrien oder Shader).
+const FX_LIMITS = {
+  schnell: { points: 500, sprites: 16, rings: 3, scorch: 6, full: 2 },
+  schoen: { points: 1200, sprites: 32, rings: 5, scorch: 12, full: 4 },
+  kino: { points: 2000, sprites: 48, rings: 6, scorch: 16, full: 6 },
+};
+const fxLim = () => FX_LIMITS[GFX.level] || FX_LIMITS.schoen;
+const boomLight = new THREE.PointLight(0xffc070, 0, 0.6, 2);   // bleibt immer in der Szene: sonst würden alle Materialien neu übersetzt
+scene.add(boomLight);
+const weaponFx = (() => {
+  const N = 2000;
+  const geo = new THREE.BufferGeometry();
+  const attr = n => { const a = new THREE.BufferAttribute(new Float32Array(N * n), n); a.setUsage(THREE.DynamicDrawUsage); return a; };
+  const aPos = attr(3), aCol = attr(3), aDat = attr(3);   // Daten: Größe, Deckung, Art (0 Glut: leuchtet additiv, 1 Konfetti: deckend)
+  geo.setAttribute('position', aPos); geo.setAttribute('color', aCol); geo.setAttribute('data', aDat);
+  geo.setDrawRange(0, 0);
+  const uH = { value: 720 };
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uH }, vertexColors: true, transparent: true, depthWrite: false,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,   // vorgemultipliziert: Glut und Konfetti in einem Zug
+    vertexShader: `#include <common>
+#include <logdepthbuf_pars_vertex>
+attribute vec3 data; uniform float uH; varying vec3 vCol; varying vec3 vData;
+void main() {
+  vCol = color; vData = data;
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mv;
+  gl_PointSize = clamp(data.x * projectionMatrix[1][1] * uH * 0.5 / max(-mv.z, 0.0005), 1.0, 40.0);
+  #include <logdepthbuf_vertex>
+}`,
+    fragmentShader: `#include <common>
+#include <logdepthbuf_pars_fragment>
+varying vec3 vCol; varying vec3 vData;
+void main() {
+  #include <logdepthbuf_fragment>
+  vec2 p = gl_PointCoord - 0.5;
+  float a = vData.z > 0.5 ? step(abs(p.x), 0.42) * step(abs(p.y), 0.26) : smoothstep(0.5, 0.12, length(p));
+  a *= vData.y;
+  if (a < 0.02) discard;
+  gl_FragColor = vec4(vCol, 1.0);
+  #include <colorspace_fragment>
+  gl_FragColor = vec4(gl_FragColor.rgb * a, vData.z > 0.5 ? a : a * 0.45);
+}`,
+  });
+  const points = new THREE.Points(geo, mat);
+  points.frustumCulled = false; points.userData.noDepth = true; points.renderOrder = 5;
+  scene.add(points);
+  const parts = Array.from({ length: N }, () => ({ pos: new THREE.Vector3(), vel: new THREE.Vector3(), c: new THREE.Color(), life: 0, max: 1, size: 0, grav: 0, drag: 0, shape: 0, phase: 0 }));
+
+  // Wolkige Scheibe für Feuer und Rauch
+  const puffTex = canvasTex(128, 128, g => {
+    const r = seeded(91);
+    for (let i = 0; i < 26; i++) {
+      const a = r() * 6.28, d = r() * 30, R = 18 + r() * 18, x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d;
+      const gr = g.createRadialGradient(x, y, 0, x, y, R);
+      gr.addColorStop(0, 'rgba(255,255,255,.75)'); gr.addColorStop(0.65, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, R, 0, 6.29); g.fill();
+    }
+  });
+  puffTex.wrapS = puffTex.wrapT = THREE.ClampToEdgeWrapping;
+  const sprites = Array.from({ length: 48 }, () => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, transparent: true, depthWrite: false, toneMapped: false, fog: false }));
+    s.visible = false; s.userData.noDepth = true; scene.add(s);
+    return { s, on: false, age: 0, life: 1, delay: 0, type: '', s0: 0, s1: 0, op: 1, vel: new THREE.Vector3() };
+  });
+  const flatGeo = new THREE.PlaneGeometry(1, 1);
+  const sootTex = canvasTex(128, 128, g => {
+    const r = seeded(57), dot = (x, y, R, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, R); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, R, 0, 6.29); g.fill(); };
+    dot(64, 64, 42, 0.95);
+    for (let i = 0; i < 60; i++) { const a = r() * 6.28, d = 18 + r() * 42; dot(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 3 + r() * 9, 0.6); }
+  });
+  sootTex.wrapS = sootTex.wrapT = THREE.ClampToEdgeWrapping;
+  const flat = (opts, order) => {
+    const m = new THREE.Mesh(opts.ring ? impactGeo : flatGeo, new THREE.MeshBasicMaterial({ color: opts.color, map: opts.map || null, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: opts.blending || THREE.NormalBlending, polygonOffset: true, polygonOffsetFactor: -2 }));
+    m.visible = false; m.userData.noDepth = true; m.renderOrder = order; scene.add(m);
+    return { m, on: false, age: 0, life: 1, r: 0 };
+  };
+  const rings = Array.from({ length: 6 }, () => flat({ ring: true, color: 0xfff0c8 }, 3));
+  const scorch = Array.from({ length: 16 }, () => flat({ map: sootTex, color: 0x140d08 }, 1));
+  return { geo, points, parts, n: 0, uH, sprites, rings, scorch, booms: [], light: 0, ringNext: 0, scorchNext: 0, trailT: 0 };
+})();
+
+const fxV = new THREE.Vector3(), fxC = new THREE.Color();
+const UPN = new THREE.Vector3(0, 1, 0), PLANE_N = new THREE.Vector3(0, 0, 1);
+function spark(pos, vel, color, size, life, { grav = 1.2, drag = 5, shape = 0 } = {}) {
+  if (weaponFx.n >= fxLim().points) return;
+  const p = weaponFx.parts[weaponFx.n++];
+  p.pos.copy(pos); p.vel.copy(vel); p.c.set(color); p.size = size; p.life = p.max = life; p.grav = grav; p.drag = drag; p.shape = shape; p.phase = Math.random() * 6.28;
+}
+// n Funken/Konfetti in alle Richtungen (um n0 gebündelt)
+function sparkBurst(at, n, colors, speed, size, life, o = {}, n0 = null) {
+  if (GFX.level === 'schnell') n = Math.ceil(n * 0.55);
+  for (let i = 0; i < n; i++) {
+    fxV.set(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).normalize();
+    if (n0) { if (fxV.dot(n0) < 0) fxV.addScaledVector(n0, -2 * fxV.dot(n0)); fxV.addScaledVector(n0, 0.35); }
+    fxV.multiplyScalar(speed * (0.35 + Math.random() * 0.65));
+    spark(at, fxV, colors[(Math.random() * colors.length) | 0], size * (0.7 + Math.random() * 0.6), life * (0.6 + Math.random() * 0.6), o);
+  }
+}
+function sprite(type, pos, s0, s1, life, { color = 0xffffff, op = 1, delay = 0, vel = null, add = false, hot = 0 } = {}) {
+  const lim = fxLim().sprites;
+  let e = null;
+  for (let i = 0; i < lim; i++) { const q = weaponFx.sprites[i]; if (!q.on) { e = q; break; } if (!e || q.age / q.life > e.age / e.life) e = q; }
+  e.on = true; e.type = type; e.hot = hot; e.age = 0; e.life = life; e.delay = delay; e.s0 = s0; e.s1 = s1; e.op = op;
+  if (vel) e.vel.copy(vel); else e.vel.set(0, 0, 0);
+  e.s.position.copy(pos); e.s.scale.setScalar(s0);
+  const m = e.s.material;
+  m.color.set(color); m.blending = add ? THREE.AdditiveBlending : THREE.NormalBlending; m.opacity = delay > 0 ? 0 : op; m.rotation = Math.random() * 6.28;
+  e.s.visible = delay <= 0;
+}
+const FIRE_KEYS = [[0, new THREE.Color(0xfff0a0)], [0.2, new THREE.Color(0xffa010)], [0.55, new THREE.Color(0xe63c08)], [1, new THREE.Color(0x4a1a10)]];
+function fireColor(k, out) {
+  for (let i = 1; i < FIRE_KEYS.length; i++) if (k <= FIRE_KEYS[i][0]) return out.copy(FIRE_KEYS[i - 1][1]).lerp(FIRE_KEYS[i][1], (k - FIRE_KEYS[i - 1][0]) / (FIRE_KEYS[i][0] - FIRE_KEYS[i - 1][0]));
+  return out.copy(FIRE_KEYS[3][1]);
+}
+function ringAt(at, n, r) {
+  const e = weaponFx.rings[weaponFx.ringNext = (weaponFx.ringNext + 1) % fxLim().rings];
+  e.on = true; e.age = 0; e.life = 0.2; e.r = r;
+  e.m.position.copy(at).addScaledVector(n, 0.0018); e.m.quaternion.setFromUnitVectors(PLANE_N, n); e.m.scale.setScalar(r * 0.2); e.m.visible = true;
+}
+function scorchAt(at, n, r) {
+  const e = weaponFx.scorch[weaponFx.scorchNext = (weaponFx.scorchNext + 1) % fxLim().scorch];
+  e.on = true; e.age = 0; e.life = 20; e.r = r;
+  e.m.position.copy(at).addScaledVector(n, 0.0017); e.m.quaternion.setFromUnitVectors(PLANE_N, n); e.m.rotateZ(Math.random() * 6.28); e.m.scale.setScalar(r * 2); e.m.visible = true;
+}
+function stepWeaponFx(dt) {
+  const F = weaponFx;
+  F.uH.value = renderer.domElement.height;
+  const aP = F.geo.attributes.position, aC = F.geo.attributes.color, aD = F.geo.attributes.data;
+  F.n = Math.min(F.n, fxLim().points);
+  for (let i = F.n - 1; i >= 0; i--) {
+    const p = F.parts[i];
+    if ((p.life -= dt) <= 0) { F.parts[i] = F.parts[--F.n]; F.parts[F.n] = p; }
+  }
+  for (let i = 0; i < F.n; i++) {
+    const p = F.parts[i], k = p.life / p.max;
+    p.vel.multiplyScalar(Math.exp(-p.drag * dt)); p.vel.y -= p.grav * dt;
+    p.pos.addScaledVector(p.vel, dt);
+    if (p.shape) { p.phase += dt * 14; p.pos.x += Math.sin(p.phase) * 0.012 * dt; p.pos.z += Math.cos(p.phase * 0.8) * 0.012 * dt; }
+    aP.setXYZ(i, p.pos.x, p.pos.y, p.pos.z);
+    const flip = p.shape ? 0.75 + 0.25 * Math.sin(p.phase * 1.7) : 1;
+    aC.setXYZ(i, p.c.r * flip, p.c.g * flip, p.c.b * flip);
+    aD.setXYZ(i, p.size * (p.shape ? 1 : 0.4 + 0.6 * k), Math.min(1, k * 2.5), p.shape);
+  }
+  F.geo.setDrawRange(0, F.n);
+  if (F.n) aP.needsUpdate = aC.needsUpdate = aD.needsUpdate = true;
+  F.points.visible = F.n > 0;
+  for (const e of F.sprites) {
+    if (!e.on) continue;
+    if (e.delay > 0) { e.delay -= dt; if (e.delay > 0) continue; e.s.visible = true; }
+    e.age += dt;
+    const k = e.age / e.life;
+    if (k >= 1) { e.on = false; e.s.visible = false; continue; }
+    const ease = 1 - (1 - k) * (1 - k) * (1 - k);
+    e.s.position.addScaledVector(e.vel, dt);
+    const s = e.s0 + (e.s1 - e.s0) * ease, m = e.s.material;
+    e.s.scale.setScalar(s);
+    let a = e.op;
+    if (e.type === 'fire') { fireColor(Math.min(1, k + e.hot), m.color); a *= k < 0.55 ? 1 : 1 - (k - 0.55) / 0.45; }
+    else if (e.type === 'smoke') a *= Math.min(1, k * 5) * (1 - k);
+    else if (e.type === 'flash') a *= 1 - k * k;
+    else a *= (1 - k) * (1 - k);   // Glut-Schein
+    // nah an der Kamera durchsichtiger, sonst wird das Bild zur Wand
+    const near = THREE.MathUtils.clamp((activeCam.position.distanceTo(e.s.position) - s * 0.15) / (s * 0.6 + 1e-6), 0.2, 1);
+    m.opacity = a * near;
+  }
+  for (const e of F.rings) {
+    if (!e.on) continue;
+    e.age += dt;
+    const k = e.age / e.life;
+    if (k >= 1) { e.on = false; e.m.visible = false; continue; }
+    e.m.scale.setScalar(e.r * (0.2 + 0.95 * (1 - (1 - k) * (1 - k)))); e.m.material.opacity = 0.85 * (1 - k);
+  }
+  for (const e of F.scorch) {
+    if (!e.on) continue;
+    e.age += dt;
+    if (e.age >= e.life) { e.on = false; e.m.visible = false; continue; }
+    e.m.material.opacity = 0.72 * Math.min(1, (e.life - e.age) / 5) * Math.min(1, e.age * 12);
+  }
+  for (let i = F.booms.length - 1; i >= 0; i--) if ((F.booms[i] -= dt) <= 0) F.booms.splice(i, 1);
+  if (boomLight.intensity > 0) boomLight.intensity = Math.max(0, boomLight.intensity - F.light * dt / 0.18);
+}
+function clearWeaponFx() {
+  const F = weaponFx;
+  F.n = 0; F.geo.setDrawRange(0, 0); F.points.visible = false; F.booms.length = 0;
+  for (const e of F.sprites) { e.on = false; e.s.visible = false; }
+  for (const e of [...F.rings, ...F.scorch]) { e.on = false; e.m.visible = false; }
+  boomLight.intensity = 0; boomShake = 0;
+}
+
+// ---------------- Explosionen ----------------
+const CONFETTI = [0xff4f6d, 0xffc53a, 0x46d08a, 0x3fa8ff, 0xc06bff, 0xffffff];
+const exO = new THREE.Vector3(), exD = new THREE.Vector3(), exT = new THREE.Vector3(), exRay = new THREE.Ray();
+// Liegt zwischen a und b ein Stück Welt?
+function worldBetween(a, b) {
+  exRay.origin.copy(a); exRay.direction.copy(b).sub(a);
+  const l = exRay.direction.length();
+  if (l < 1e-5) return false;
+  exRay.direction.divideScalar(l);
+  return !!state.world.collider.geometry.boundsTree.raycastFirst(exRay, THREE.DoubleSide, 0, l - 0.0005);
+}
+const boomF = (d, R) => 1 - 0.75 * (d / R) ** 2;
+function boomVisual(at, n, radius, size, confetti) {
+  const F = weaponFx, big = THREE.MathUtils.clamp(radius * (0.75 + 0.25 * size), 0.04, 0.16);
+  const c = exT.copy(at).addScaledVector(n, big * 0.22);
+  sprite('flash', c, big * 0.7, big * 1.3, 0.06, { color: 0xfff0b0, op: 0.9, add: true });
+  sfx.boom(size);
+  boomLight.position.copy(at).addScaledVector(n, 0.03); F.light = boomLight.intensity = Math.max(boomLight.intensity, 0.03 * size);
+  const d = activeCam.position.distanceTo(at);
+  if (!reducedMotion()) boomShake = Math.min(0.03, Math.max(boomShake, 0.02 * size * THREE.MathUtils.clamp(1 - d / 0.8, 0, 1)));
+  if (F.booms.length >= fxLim().full) return;   // Höchstzahl erreicht: nur Blitz, Ton, Schaden
+  F.booms.push(0.8);
+  const balls = GFX.level === 'schnell' ? 4 : 6, v = new THREE.Vector3(), q = new THREE.Vector3();
+  sprite('glow', c, big * 1.2, big * 2.2, 0.24, { color: 0xff5a00, op: 0.55, add: true });
+  // außen dunkleres Orangerot, zuletzt der helle Kern (liegt obenauf)
+  for (let i = balls - 1; i >= 0; i--) {
+    v.set(Math.random() - 0.5, Math.random() - 0.35, Math.random() - 0.5).normalize();
+    q.copy(c).addScaledVector(v, big * (i ? 0.3 : 0));
+    sprite('fire', q, big * 0.35, big * (i ? 0.75 + Math.random() * 0.3 : 0.8), 0.36 + Math.random() * 0.12, { color: 0xfff0a0, hot: i ? 0.14 + i * 0.03 : 0, vel: v.multiplyScalar(big * (i ? 1 : 0.2)) });
+  }
+  for (let i = 0; i < balls - 1; i++) {
+    v.set(Math.random() - 0.5, Math.random() * 0.6, Math.random() - 0.5);
+    q.copy(c).addScaledVector(v, big * 0.55);
+    sprite('smoke', q, big * 0.35, big * (0.7 + Math.random() * 0.35), 0.7 + Math.random() * 0.25, { color: i % 2 ? 0x8a7d72 : 0x5c524c, op: 0.75, delay: 0.14 + Math.random() * 0.1, vel: v.set(v.x * 0.04, 0.035 + Math.random() * 0.03, v.z * 0.04) });
+  }
+  const sp = 0.5 + big * 6;
+  sparkBurst(at, Math.round(60 * size), [0xffd040, 0xff8a10, 0xff5000], sp * 1.4, 0.0048, 0.55, { grav: 1.4, drag: 5 }, n);
+  sparkBurst(at, confetti ? 90 : Math.round(30 * size), CONFETTI, sp * (confetti ? 1 : 0.8), confetti ? 0.006 : 0.0048, confetti ? 1.6 : 1.1, { grav: confetti ? 0.35 : 0.5, drag: confetti ? 6 : 5, shape: 1 }, n);
+  ringAt(at, n, radius);
+}
+// Schaden im Umkreis, Kettenreaktion und Bild. Wände schützen; Nest × 0,6, Boss × 0,5 (einmal je Explosion)
+function explode(at, { radius, dmg, kb = 0.6, self = 0.25, by = 'spieler', size = 1, confetti = false, normal = null } = {}) {
+  const w = state.world;
+  at = at.clone();
+  const n = normal ? normal.clone().normalize() : UPN.clone();
+  const o = at.clone().addScaledVector(n, 0.002);
+  let hits = 0, kills = 0;
+  for (const e of [...enemies]) {
+    const d = e.pos.distanceTo(at);
+    if (d > radius || !enemies.includes(e) || worldBetween(o, e.pos)) continue;
+    const f = boomF(d, radius);
+    exD.copy(e.pos).sub(at).setY(0).normalize();
+    hits++;
+    hurtEnemy(e, dmg * f, by, exD.x, exD.z, Math.min(1.5, kb * f));
+    if (e.hp <= 0) kills++;
+  }
+  for (const q of [...(w.objectives || [])]) {
+    if (q.type !== 'nest' || q.done) continue;
+    const c = q.pos.clone(); c.y += 0.0115;
+    const d = c.distanceTo(at);
+    if (d > radius || worldBetween(o, c)) continue;
+    hits++;
+    damageNest(q, dmg * boomF(d, radius) * 0.6, by);
+    if (q.done) kills++;
+  }
+  const bs = bossToy();
+  if (bs) {
+    let best = Infinity;
+    const k = toySpheres(bs);
+    for (let i = 0; i < k; i++) { exT.set(toySB[i].x, toySB[i].y, toySB[i].z); const d = exT.distanceTo(at); if (d < best && d <= radius && !worldBetween(o, exT)) best = d; }
+    if (best < Infinity) { hits++; damageBoss(bs, dmg * boomF(best, radius) * 0.5); if (bs.hp <= 0) kills++; }
+  }
+  for (const b of w.booms || []) {
+    if (!b.alive || b.armed) continue;
+    const c = boomCenter(b, exT);
+    if (c.distanceTo(at) > radius + BOOMS[b.kind].hit || worldBetween(o, c)) continue;
+    armBoom(b, rand(0.08, 0.15));
+  }
+  // Spieler: wenig Schaden, dafür Schub (Raketensprung, höchstens 7,3 cm über dem letzten Boden: stapelt nicht)
+  if (state.respawnT <= 0) {
+    const c = exT.copy(state.pos); c.y += P.height / 2;
+    const d = c.distanceTo(at);
+    if (d <= radius && !worldBetween(o, c)) {
+      const f = boomF(d, radius);
+      if (self > 0) damagePlayer(Math.min(6, dmg * f * self * 3));
+      if (state.respawnT <= 0 && !state.riding && !mantle.on && hook.s !== 'fest') {
+        exD.copy(c).sub(at).setY(0);
+        if (exD.lengthSq() > 1e-8) {
+          exD.normalize().multiplyScalar(0.8 * f * Math.min(1, Math.hypot(c.x - at.x, c.z - at.z) / 0.03));
+          if (Math.hypot(exD.x, exD.z) > Math.hypot(state.vel.x, state.vel.z)) { state.vel.x = exD.x; state.vel.z = exD.z; }
+        }
+        const room = Math.max(0, (state.groundY ?? state.pos.y) + 0.073 - state.pos.y);
+        const up = Math.min(1.2 * f, Math.sqrt(2 * P.gravity * room));
+        if (up > state.vel.y && up > 0.2) { state.vel.y = up; state.onGround = false; state.jumpCut = false; }
+      }
+    }
+  }
+  // Rußfleck auf der Fläche darunter
+  exRay.origin.copy(at).addScaledVector(n, 0.004); exRay.direction.copy(n).negate();
+  const g = state.world.collider.geometry.boundsTree.raycastFirst(exRay, THREE.DoubleSide, 0, 0.03);
+  if (g) {
+    const gn = g.face.normal.clone(); if (gn.dot(exRay.direction) > 0) gn.negate();
+    scorchAt(g.point, gn, radius * 0.45);
+  }
+  boomVisual(at, n, radius, size, confetti);
+  if (hits && by === 'spieler') markHit(kills > 0);
+}
+
+// ---------------- Sprengkörper und Vorräte (in der Welt) ----------------
+const weaponGroup = new THREE.Group();
+scene.add(weaponGroup);
+const BOOMS = {
+  bonbon: { hp: 1, hc: 0.0045, hit: 0.012, boom: { radius: 0.10, dmg: 4, size: 1, confetti: true } },
+  roehrchen: { hp: 2, hc: 0.02, hit: 0.016, boom: { radius: 0.14, dmg: 6, size: 1.5 } },
+  ballon: { hp: 0.5, hc: 0.07, hit: 0.03, boom: { radius: 0.12, dmg: 0.5, kb: 1.2, size: 0.6, confetti: true } },
+};
+const glossMat = M(0xffffff, { vertexColors: true, roughness: 0.22 });
+const propGeos = (() => {
+  const make = f => { const B = partList(); f(B); return B.merge(); };
+  const ballon = hex => make(B => {
+    B.matt(new THREE.SphereGeometry(0.03, 24, 18), hex, [0, 0.07, 0], [0, 0, 0], [1, 1.12, 1]);
+    B.matt(new THREE.ConeGeometry(0.004, 0.006, 10), hex, [0, 0.0345, 0]);
+    B.metall(new THREE.CylinderGeometry(0.00025, 0.00025, 0.034, 4), '#f6f1de', [0, 0.017, 0]);
+    B.metall(new THREE.CylinderGeometry(0.004, 0.005, 0.002, 10), '#b8bcc2', [0, 0.001, 0]);
+  });
+  return {
+    bonbon: make(B => {
+      for (let i = 0; i < 6; i++) B.matt(rodGeo(0.0045, 0.0045, 0.0032, 14), i % 2 ? '#ffd23a' : '#f23f86', [-0.008 + i * 0.0032, 0.0045, 0], [0, Math.PI / 2, 0]);
+      for (const s of [-1, 1]) B.matt(new THREE.ConeGeometry(0.0045, 0.0062, 10), '#8fe0ff', [s * 0.0122, 0.0045, 0], [0, 0, s * Math.PI / 2], [1, 1, 0.55]);
+      B.metall(new THREE.TorusGeometry(0.0046, 0.0004, 5, 14), '#ffffff', [-0.0096, 0.0045, 0], [0, Math.PI / 2, 0]);
+      B.metall(new THREE.TorusGeometry(0.0046, 0.0004, 5, 14), '#ffffff', [0.0096, 0.0045, 0], [0, Math.PI / 2, 0]);
+    }),
+    roehrchen: make(B => {
+      B.matt(new THREE.CylinderGeometry(0.007, 0.007, 0.037, 20), '#d8322c', [0, 0.0185, 0]);
+      for (const [y, h, c] of [[0.008, 0.005, '#fbf6ec'], [0.019, 0.008, '#ffd23a'], [0.03, 0.003, '#fbf6ec']]) B.matt(new THREE.CylinderGeometry(0.00712, 0.00712, h, 20), c, [0, y, 0]);
+      B.matt(new THREE.CylinderGeometry(0.0076, 0.0076, 0.004, 20), '#2b2622', [0, 0.039, 0]);
+      B.metall(clipGeo([[0, 0.041, 0], [0.002, 0.045, 0], [0.005, 0.046, 0.001]], 0.0006), '#e8d8b0');
+    }),
+    ballonRot: ballon('#ff3d55'), ballonBlau: ballon('#2f9dff'),
+    dose: make(B => {
+      B.matt(roundBox(0.014, 0.0052, 0.01, 0.001), '#2f9c8c', [0, 0.0026, 0]);
+      B.matt(roundBox(0.0105, 0.0032, 0.0103, 0.0003), '#fbf3dc', [0, 0.0028, 0]);
+      for (const [x, c] of [[-0.003, '#ffc040'], [0, '#5fd87a'], [0.003, '#ff7fa8']]) B.matt(new THREE.SphereGeometry(0.0012, 8, 6), c, [x, 0.0029, 0.005], [0, 0, 0], [1, 1, 0.4]);
+      B.metall(roundBox(0.0146, 0.0012, 0.0106, 0.0004), '#d5dbe2', [0, 0.0058, 0]);
+      B.metall(new THREE.TorusGeometry(0.0016, 0.0003, 5, 14), '#d8a23a', [0, 0.0066, 0], [Math.PI / 2, 0, 0]);
+    }),
+  };
+})();
+const propMesh = (geos, mat = MATK.matt) => {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(geos[0], mat), new THREE.Mesh(geos[1], MATK.metall));
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return g;
+};
+const boomCenter = (b, out) => out.copy(b.pos).setY(b.pos.y + BOOMS[b.kind].hc);
+let boomQueue = [];
+function makeBoom(kind, pos, i = 0) {
+  const g = new THREE.Group(), m = propMesh(kind === 'ballon' ? propGeos[i % 2 ? 'ballonBlau' : 'ballonRot'] : propGeos[kind], glossMat);
+  g.add(m);
+  // Warnschein, damit Sprengkörper im Zimmer auffallen
+  const glow = glowSprite(0xff7a20, 0.02, 0.6); glow.position.y = kind === 'ballon' ? 0.07 : kind === 'roehrchen' ? 0.047 : 0.011;
+  if (kind === 'ballon') glow.visible = false;
+  g.add(glow);
+  g.position.copy(pos); g.rotation.y = kind === 'bonbon' ? i * 1.9 + 0.4 : 0;
+  weaponGroup.add(g);
+  return { kind, pos: pos.clone(), hp: BOOMS[kind].hp, mesh: g, model: m, glow, t: 0, alive: true, armed: false, phase: i * 2.1 };
+}
+function armBoom(b, delay) { if (!b.alive || b.armed) return; b.armed = true; boomQueue.push({ b, t: delay }); }
+function hitBoom(b, dmg) {
+  if (!b.alive || b.armed) return;
+  b.hp -= dmg;
+  if (b.hp <= 0) armBoom(b, 0); else sfx.hit();
+}
+function detonate(b) {
+  if (!b.alive) return;
+  b.alive = false; b.armed = false; b.t = 45; b.mesh.visible = false;
+  explode(boomCenter(b, new THREE.Vector3()), BOOMS[b.kind].boom);
+}
+function supplyUseful() { return ownedWeapons().some(id => state.wp[id].res < WEAPONS[id].max); }
+function takeSupply() {
+  const got = [];
+  for (const id of ownedWeapons()) {
+    const W = WEAPONS[id], s = state.wp[id], n = Math.min(W.supply, W.max - s.res);
+    if (n > 0) { s.res += n; got.push(n); }
+  }
+  toast('Vorratsdose!', got.length > 1 ? 'Munition für alle deine Waffen' : `+${got[0]} Nadeln`, 1.4);
+  sfx.pick();
+}
+function giveWeapon(id) {
+  const W = WEAPONS[id], s = state.wp[id];
+  s.have = true; s.ammo = W.mag; s.res = Math.max(s.res, W.res);
+  switchWeapon(id);
+  toast(W.name, isTouch ? W.hint : `Taste ${W.slot} · ${W.hint}`, 3);
+  sfx.pick();
+  saveProgress();
+}
+function makeFind(id, pos) {
+  const W = WEAPONS[id], g = new THREE.Group(), spin = new THREE.Group(), model = makeWeapon(id);
+  model.scale.setScalar(1.8); model.position.set(0, 0, 0.0026); model.rotation.x = -0.12;
+  spin.add(model); spin.position.y = 0.0125;
+  const glow = glowSprite(W.color, 0.04, 0.75); glow.position.y = 0.01;
+  const beam = glowSprite(W.color, 1, 0.8); beam.scale.set(0.02, 0.17, 1); beam.position.y = 0.075;
+  const ring = new THREE.Mesh(impactGeo, new THREE.MeshBasicMaterial({ color: W.color, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.0018; ring.scale.setScalar(0.012); ring.userData.noDepth = true;
+  g.add(spin, glow, beam, ring); g.position.copy(pos);
+  weaponGroup.add(g);
+  return { id, pos: pos.clone(), mesh: g, spin, ring };
+}
+function makeCan(pos, i) {
+  const g = propMesh(propGeos.dose);
+  const glow = glowSprite(0x7dffd0, 0.022, 0.5); glow.position.y = 0.004; g.add(glow);
+  g.position.copy(pos); g.rotation.y = i * 1.3;
+  weaponGroup.add(g);
+  return { pos: pos.clone(), mesh: g, alive: true, t: 0 };
+}
+
+// Fundorte (Demo-Koordinaten: [Verankerung, x, y, z], y = Oberkante)
+const FIND_PLACES = { gummi: ['mitte', -0.02, 0.003, 0.82], klammer: ['bett', -1.15, 0, -0.45], murmel: ['tisch', 1.56, 0.105, -0.80], knall: ['tisch', 0.95, 0.47, -1.00], brause: ['tisch', 0.93, 0.75, -1.60] };
+const CAN_PLACES = [['mitte', 0.45, 0.003, 0.55], ['mitte', -0.55, 0, -0.25], ['bett', -1.25, 0.59, -0.30], ['tisch', 0.98, 0.75, -1.10], ['tisch', 1.40, 0, 0.35]];
+const BOOM_PLACES = [['bonbon', 'mitte', -0.25, 0, -0.47], ['roehrchen', 'mitte', 1.25, 0, 0.75], ['bonbon', 'mitte', 1.33, 0, 0.80], ['ballon', 'mitte', -0.85, 0, 1.25], ['ballon', 'mitte', -0.78, 0, 1.30], ['bonbon', 'bett', -1.45, 0.59, -0.83], ['roehrchen', 'tisch', 1.25, 0.75, -1.12]];
+const snapRay = new THREE.Ray(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
+// Punkt auf den Boden darunter setzen; ist dort kein Platz, in der Nähe suchen
+function snapPoint(p, rng, label) {
+  const bvh = state.world.collider.geometry.boundsTree;
+  snapRay.origin.set(p.x, p.y + 0.012, p.z);
+  const h = bvh.raycastFirst(snapRay, THREE.DoubleSide, 0, 0.024);
+  if (h && hasClearance(bvh, h.point)) return h.point.clone();
+  const q = findWalkable(p, 0, 0.06, [-0.01, 0.01], P.radius, rng) || findWalkable(p, 0, 0.25, [-0.05, 0.05], P.radius, rng);
+  if (state.world.kind === 'demo' && (!q || Math.hypot(q.x - p.x, q.z - p.z) > 0.01)) console.warn(`Fundort ${label}: nachgerückt`, p.toArray(), q?.toArray());
+  return q;
+}
+// Wo liegt was? Demo/Foto mit Möbeln: feste Punkte; sonst (Scan, leeres Foto-Zimmer) entlang der Ziele
+function arsenalPlan(w) {
+  const rng = seeded(seedFrom((w.roomId || 'demo') + '-waffen'));
+  const out = { finds: {}, cans: [], booms: [] };
+  const fixed = w.kind === 'demo' || (w.kind === 'foto' && w.furn);
+  if (fixed) {
+    const f = w.kind === 'foto' ? w.furn : { W: ROOM0.W, D: ROOM0.D, s: 1 };
+    const at = (a, x, y, z, label) => snapPoint(new THREE.Vector3(...furniturePoint(a, [x, y, z], f.W, f.D, f.s)), rng, label);
+    for (const [id, p] of Object.entries(FIND_PLACES)) out.finds[id] = at(...p, id);
+    for (const p of CAN_PLACES) out.cans.push(at(...p, 'Dose'));
+    for (const [kind, ...p] of BOOM_PLACES) out.booms.push([kind, at(...p, kind)]);
+  } else {
+    const obj = (w.objectives || []).filter(o => o.pos);
+    const first = (c, type) => obj.find(o => o.chapter === c && (!type || o.type === type))?.pos || w.spawn;
+    const near = (p, r0, r1) => findWalkable(p, r0, r1, [-0.03, 0.03], P.radius, rng) || findWalkable(p, 0, r1 * 2, [-0.1, 0.1], P.radius, rng);
+    out.finds = { gummi: near(w.spawn, 0.15, 0.4), klammer: near(first(1, 'splitter'), 0.02, 0.08), murmel: near(first(1, 'nest'), 0.05, 0.12), knall: near(first(2), 0.02, 0.08), brause: near(first(3, 'nest'), 0.05, 0.12) };
+    for (let c = 1; c <= 3; c++) {
+      const a = obj.filter(o => o.chapter === c && (o.type === 'splitter' || o.type === 'nest'));
+      if (!a.length) continue;
+      for (let i = 0; i < 2; i++) {
+        out.cans.push(near(a[(i * 2 + 1) % a.length].pos, 0.06, 0.2));
+        out.booms.push([['bonbon', 'roehrchen', 'bonbon', 'ballon', 'roehrchen', 'bonbon'][(c - 1) * 2 + i], near(a[(i * 2) % a.length].pos, 0.07, 0.22)]);
+      }
+    }
+  }
+  return out;
+}
+function disposeArsenal() {
+  for (const c of [...weaponGroup.children]) {
+    weaponGroup.remove(c);
+    c.traverse(o => { if (o.isSprite || (o.isMesh && o.geometry === impactGeo)) o.material.dispose(); });   // Geometrien und übrige Materialien sind geteilt
+  }
+  if (state.world) { state.world.finds = state.world.cans = state.world.booms = null; }
+  clearShots(); clearWeaponFx();
+}
+// Waffen und Bestände aus dem Spielstand, Fundstücke der Welt anlegen
+function initArsenal(w, sv) {
+  disposeArsenal();
+  const saved = sv?.weapons || {};
+  state.wp = freshWp();
+  for (const id of WEAPON_IDS) {
+    const W = WEAPONS[id], s = state.wp[id], r = id === 'nadel' ? sv?.ammoReserve : saved.res?.[id];
+    if (Array.isArray(saved.have) && saved.have.includes(id)) s.have = true;
+    if (Number.isFinite(r)) s.res = THREE.MathUtils.clamp(r, 0, W.max);
+  }
+  state.weapon = state.wp[saved.cur]?.have ? saved.cur : 'nadel';
+  state.lastWeapon = null;
+  resetWeaponState();
+  const plan = arsenalPlan(w);
+  w.finds = []; w.cans = []; w.booms = [];
+  for (const id of WEAPON_IDS) if (plan.finds[id] && !state.wp[id].have) w.finds.push(makeFind(id, plan.finds[id]));
+  plan.cans.forEach((p, i) => { if (p) w.cans.push(makeCan(p, i)); });
+  plan.booms.forEach(([kind, p], i) => { if (p) w.booms.push(makeBoom(kind, p, i)); });
+  showWeaponModel();
+  warmupWeapons();
+}
+function resetWeaponState() {
+  state.reloading = 0; state.fireCd = 0; state.swapT = 0; state.emptyT = 0; state.ammoRegen = 0;
+  state.spread = WEAPONS[state.weapon].spread; state.groundY = state.pos.y;
+  camKick.p = camKick.y = 0; gunKick = 0;
+}
+// Einmal alles sichtbar rendern: Geometrien und Shader liegen dann bereit, im Gefecht ruckelt nichts
+function warmupWeapons() {
+  const off = [];
+  const show = o => { if (!o.visible || o.frustumCulled) { off.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; } };
+  for (const g of [weaponGroup, gun, ...weaponFx.sprites.map(e => e.s), ...weaponFx.rings.map(e => e.m), ...weaponFx.scorch.map(e => e.m), weaponFx.points, ...shots.map(s => s.mesh)]) g.traverse(show);
+  weaponFx.geo.setDrawRange(0, 1);
+  renderer.render(scene, playCam);
+  weaponFx.geo.setDrawRange(0, weaponFx.n);
+  for (const [o, v, c] of off) { o.visible = v; o.frustumCulled = c; }
+}
+function stepArsenal(dt) {
+  const w = state.world;
+  for (let i = boomQueue.length - 1; i >= 0; i--) {
+    const q = boomQueue[i];
+    if (!q) continue;   // eine Explosion kann durch den Tod die Liste leeren
+    if ((q.t -= dt) <= 0) { boomQueue.splice(i, 1); detonate(q.b); }
+  }
+  if (!w.booms) return;
+  const t = state.time;
+  for (const b of w.booms) {
+    if (!b.alive) {
+      if ((b.t -= dt) <= 0 && Math.hypot(state.pos.x - b.pos.x, state.pos.z - b.pos.z) > 0.05) { b.alive = true; b.hp = BOOMS[b.kind].hp; b.mesh.visible = true; }
+      continue;
+    }
+    b.glow.material.opacity = 0.35 + 0.35 * Math.sin(t * 4 + b.phase);
+    if (b.kind === 'ballon') { b.model.rotation.z = Math.sin(t * 1.3 + b.phase) * 0.06; b.model.rotation.x = Math.cos(t * 1.1 + b.phase) * 0.04; }
+  }
+  if (state.respawnT > 0) return;
+  objPc.set(state.pos.x, state.pos.y + P.height * 0.3, state.pos.z);
+  const touches = p => Math.hypot(objPc.x - p.x, objPc.z - p.z) < 0.014 && Math.abs(objPc.y - p.y - 0.005) < 0.016;
+  for (const f of [...w.finds]) {
+    f.spin.rotation.y += dt * 1.8; f.spin.position.y = 0.0125 + Math.sin(t * 2.5) * 0.0012;
+    f.ring.scale.setScalar(0.012 + 0.002 * Math.sin(t * 4));
+    if (!touches(f.pos)) continue;
+    w.finds.splice(w.finds.indexOf(f), 1);
+    weaponGroup.remove(f.mesh);
+    f.mesh.traverse(o => { if (o.isSprite || (o.isMesh && o.geometry === impactGeo)) o.material.dispose(); });
+    giveWeapon(f.id);
+  }
+  for (const c of w.cans) {
+    if (!c.alive) { if ((c.t -= dt) <= 0) { c.alive = true; c.mesh.visible = true; } continue; }
+    if (touches(c.pos) && supplyUseful()) { c.alive = false; c.t = 40; c.mesh.visible = false; takeSupply(); }
+  }
+}
+
+// ---------------- Geschosse (fester Pool, bewegt mit 240 Hz) ----------------
+const SHOT_R = { murmel: 0.003, knall: 0.0022, brause: 0.003 };
+const shots = (() => {
+  const knall = (() => { const B = partList(); B.matt(new THREE.SphereGeometry(0.0024, 10, 8), '#fbf6ec'); B.metall(new THREE.ConeGeometry(0.0008, 0.0024, 6), '#ff9ab0', [0, 0.0028, 0]); return B.merge(); })();
+  const marble = (() => { const B = partList(); B.matt(new THREE.SphereGeometry(0.003, 16, 12), '#2f86ff'); B.matt(new THREE.TorusGeometry(0.0022, 0.0008, 6, 16), '#e8f6ff', [0, 0, 0], [0.9, 0.3, 0]); B.metall(new THREE.SphereGeometry(0.0007, 6, 5), '#ffffff', [-0.0012, 0.0022, 0.001]); return B.merge(); })();
+  return Array.from({ length: 24 }, () => {
+    const mesh = new THREE.Group(), kinds = { murmel: propMesh(marble, glossMat), knall: propMesh(knall), brause: new THREE.Group() };
+    const rocket = makeWeapon('brause'); rocket.scale.setScalar(1.3); rocket.position.z = 0.0035;
+    kinds.brause.add(rocket);
+    const flame = glowSprite(0xffb030, 0.012); flame.position.z = 0.009; kinds.brause.add(flame);
+    for (const k in kinds) { kinds[k].visible = false; mesh.add(kinds[k]); }
+    mesh.visible = false; scene.add(mesh);
+    return { on: false, kind: '', mesh, kinds, pos: new THREE.Vector3(), vel: new THREE.Vector3(), dir: new THREE.Vector3(), life: 0, age: 0, bounces: 0, trail: 0, last: new Map() };
+  });
+})();
+function clearShots() { for (const s of shots) { s.on = false; s.mesh.visible = false; s.last.clear(); } boomQueue.length = 0; if (state.world?.booms) for (const b of state.world.booms) b.armed = false; }
+function spawnShot(kind, pos, dir) {
+  const s = shots.find(q => !q.on) || shots[0];
+  s.on = true; s.kind = kind; s.age = 0; s.bounces = 0; s.trail = 0; s.last.clear();
+  s.pos.copy(pos); s.dir.copy(dir);
+  if (kind === 'murmel') { s.vel.copy(dir).multiplyScalar(1.2); s.life = 2.5; }
+  else if (kind === 'knall') { s.vel.copy(dir).multiplyScalar(0.9); s.life = 4; }
+  else { s.vel.copy(dir).multiplyScalar(0.6); s.life = 3; }
+  for (const k in s.kinds) s.kinds[k].visible = k === kind;
+  s.mesh.position.copy(pos); s.mesh.lookAt(exT.copy(pos).sub(dir)); s.mesh.visible = true;
+  return s;
+}
+// Alles, was ein Schuss treffen kann: Gegner, offene Nester, Bosskugeln, Sprengkörper
+function targetList(withBooms = true) {
+  const out = [], w = state.world;
+  for (const e of enemies) out.push({ pos: e.pos, r: e.r * 1.15, e });
+  for (const o of w.objectives || []) if (o.type === 'nest' && !o.done) out.push({ pos: new THREE.Vector3(o.pos.x, o.pos.y + 0.0115, o.pos.z), r: 0.0138, nest: o });
+  const bs = bossToy();
+  if (bs) { const n = toySpheres(bs); for (let i = 0; i < n; i++) out.push({ pos: new THREE.Vector3(toySB[i].x, toySB[i].y, toySB[i].z), r: toySB[i].r * 1.1, boss: bs }); }
+  if (withBooms) for (const b of w.booms || []) if (b.alive && !b.armed) out.push({ pos: boomCenter(b, new THREE.Vector3()), r: BOOMS[b.kind].hit, boom: b });
+  return out;
+}
+const aimTargets = () => targetList(false).map(t => ({ pos: t.pos, r: t.r }));
+// Direkter Treffer auf ein Ziel aus targetList/hitscan; gibt true bei Tötung zurück
+function damageTarget(t, dmg, dir, kb) {
+  if (t.boom) { hitBoom(t.boom, dmg); return false; }
+  if (t.e) { hurtEnemy(t.e, dmg, 'spieler', dir.x, dir.z, kb); return t.e.hp <= 0; }
+  if (t.boss) { damageBoss(t.boss, dmg); return t.boss.hp <= 0; }
+  sfx.hit(); damageNest(t.nest, dmg);
+  return t.nest.done;
+}
+const shRay = new THREE.Ray(), shN = new THREE.Vector3(), shP = new THREE.Vector3();
+function endShot(s) { s.on = false; s.mesh.visible = false; }
+function blastShot(s, at, n) {
+  endShot(s);
+  const W = WEAPONS[s.kind];
+  explode(at, { radius: W.radius, dmg: W.dmg, size: s.kind === 'brause' ? 2 : 1, confetti: s.kind === 'knall', normal: n });
+}
+function stepShots(h) {
+  if (state.onGround) state.groundY = state.pos.y;
+  let list = null;
+  const bvh = state.world.collider.geometry.boundsTree;
+  for (const s of shots) {
+    if (!s.on) continue;
+    s.age += h; s.life -= h;
+    if (s.life <= 0) { if (s.kind === 'murmel') endShot(s); else blastShot(s, s.pos, UPN); continue; }
+    if (s.kind === 'brause') s.vel.copy(s.dir).multiplyScalar(Math.min(2, 0.6 + 1.4 * s.age / 0.4));
+    else s.vel.y -= SHOT_G * h;
+    const len = s.vel.length() * h, r = SHOT_R[s.kind];
+    if (len < 1e-9) continue;
+    shRay.origin.copy(s.pos); shRay.direction.copy(s.vel).normalize();
+    const wall = bvh.raycastFirst(shRay, THREE.DoubleSide, 0, len + r);
+    let best = wall ? Math.max(0, wall.distance - r) : len, hit = null;
+    list || (list = targetList());
+    for (const t of list) {
+      if (t.e && !enemies.includes(t.e)) continue;
+      if (t.boom && (!t.boom.alive || t.boom.armed)) continue;
+      const R = t.r + r;
+      shP.copy(t.pos).sub(s.pos);
+      const along = shP.dot(shRay.direction), off2 = shP.lengthSq() - along * along;
+      if (off2 > R * R) continue;
+      const d = shP.lengthSq() <= R * R ? 0 : along - Math.sqrt(R * R - off2);
+      if (d < 0 || d > best) continue;
+      if (s.kind === 'murmel' && t.e && s.age - (s.last.get(t.e) ?? -1) < 0.2) continue;
+      best = d; hit = t;
+    }
+    if (hit || (wall && wall.distance <= len + r)) {
+      s.pos.addScaledVector(shRay.direction, best);
+      if (hit) shN.copy(s.pos).sub(hit.pos).normalize();
+      else { shN.copy(wall.face.normal); if (shN.dot(shRay.direction) > 0) shN.negate(); }
+      if (s.kind !== 'murmel') {
+        if (hit?.boom) hitBoom(hit.boom, 99);
+        blastShot(s, s.pos, hit ? UPN : shN); list = null; continue;
+      }
+      if (hit) {
+        if (hit.e) s.last.set(hit.e, s.age);
+        const killed = damageTarget(hit, WEAPONS.murmel.dmg, shRay.direction, 0.3);
+        if (!hit.boom) markHit(killed);
+        sparkBurst(s.pos, 8, [0x9fd0ff, 0xffffff], 0.25, 0.0018, 0.25);
+        list = null;
+        if (killed) { s.mesh.position.copy(s.pos); continue; }   // durch Getötete rollt die Murmel weiter
+      }
+      // Abprall: × 0,7; flaches Aufsetzen zählt nicht, die Murmel rollt dann
+      const vn = s.vel.dot(shN);
+      if (vn < 0) {
+        if (!hit && -vn < 0.15) s.vel.addScaledVector(shN, -vn).multiplyScalar(1 - h);
+        else {
+          s.vel.addScaledVector(shN, -2 * vn).multiplyScalar(0.7);
+          if (++s.bounces > 3) { endShot(s); continue; }
+          sfx.bounce(); sparkBurst(s.pos, 4, [0x9fd0ff], 0.15, 0.0015, 0.2, {}, shN);
+        }
+      }
+    } else s.pos.addScaledVector(shRay.direction, len);
+    s.mesh.position.copy(s.pos);
+    if (s.kind === 'murmel') s.mesh.rotation.x += h * 30;
+    else if (s.kind === 'knall') s.mesh.rotation.z += h * 14;
+    else {
+      s.mesh.lookAt(exT.copy(s.pos).sub(s.dir)); s.mesh.rotateZ(s.age * 14);
+      if ((s.trail -= h) <= 0) {   // Funkenschweif und Qualm
+        s.trail = 0.012;
+        shP.copy(s.pos).addScaledVector(s.dir, -0.012);
+        sparkBurst(shP, 4, [0xfff2a0, 0xffb030, 0xff6a20], 0.12, 0.0028, 0.28, { grav: 0.4, drag: 4 });
+        sprite('smoke', shP, 0.006, 0.022, 0.45, { color: 0xbfb4aa, op: 0.55 });
+      }
+    }
+  }
+}
+
 // ---------------- Schießen ----------------
 function reload() {
-  if (state.reloading > 0 || state.ammo === state.mag || state.ammoRes <= 0) return;
-  state.reloading = 1.1; sfx.reload();
+  const W = WEAPONS[state.weapon];
+  if (state.reloading > 0 || state.swapT > 0 || state.ammo >= state.mag || state.ammoRes <= 0) return;
+  state.reloading = W.reload; sfx.reload();
 }
 const raycaster = new THREE.Raycaster();
 const hsTmp = new THREE.Vector3(), hsSph = new THREE.Sphere();
-// Trefferprüfung eines Schusses: nächster Treffer aus Welt, Gegnern und Nestern
+// Trefferprüfung eines Schusses: nächster Treffer aus Welt, Gegnern, Nestern, Boss und Sprengkörpern
 function hitscan(origin, dir) {
   ray.origin.copy(origin); ray.direction.copy(dir);
-  let best = Infinity, target = null, nest = null, toy = null;
+  let best = Infinity, target = null, nest = null, toy = null, boom = null;
   const wh = state.world.collider.geometry.boundsTree.raycastFirst(ray, THREE.DoubleSide);
   if (wh) best = wh.distance;
+  const test = (r, set) => {
+    hsSph.radius = r;
+    if (!ray.intersectSphere(hsSph, hsTmp)) return;
+    const d = hsTmp.distanceTo(origin);
+    if (d < best) { best = d; target = nest = toy = boom = null; set(); }
+  };
   const bs = bossToy();
   if (bs) {
     const n = toySpheres(bs);
-    for (let i = 0; i < n; i++) {
-      hsSph.center.set(toySB[i].x, toySB[i].y, toySB[i].z); hsSph.radius = toySB[i].r * 1.1;
-      if (ray.intersectSphere(hsSph, hsTmp)) { const d = hsTmp.distanceTo(origin); if (d < best) { best = d; toy = bs; target = null; nest = null; } }
-    }
+    for (let i = 0; i < n; i++) { hsSph.center.set(toySB[i].x, toySB[i].y, toySB[i].z); test(toySB[i].r * 1.1, () => toy = bs); }
   }
-  for (const e of enemies) {
-    hsSph.set(e.pos, e.r * 1.15);
-    if (ray.intersectSphere(hsSph, hsTmp)) { const d = hsTmp.distanceTo(origin); if (d < best) { best = d; target = e; nest = null; toy = null; } }
-  }
+  for (const e of enemies) { hsSph.center.copy(e.pos); test(e.r * 1.15, () => target = e); }
   for (const o of state.world.objectives || []) {
     if (o.type !== 'nest' || o.done) continue;
-    hsSph.center.set(o.pos.x, o.pos.y + 0.0115, o.pos.z); hsSph.radius = 0.0138;
-    if (ray.intersectSphere(hsSph, hsTmp)) { const d = hsTmp.distanceTo(origin); if (d < best) { best = d; nest = o; target = null; toy = null; } }
+    hsSph.center.set(o.pos.x, o.pos.y + 0.0115, o.pos.z); test(0.0138, () => nest = o);
   }
-  return { best, target, nest, toy, wall: !!wh };
+  for (const b of state.world.booms || []) if (b.alive) { boomCenter(b, hsSph.center); test(BOOMS[b.kind].hit, () => boom = b); }
+  return { best, target, nest, toy, boom, wall: !!wh };
 }
+const SHOT_G = 3.4;
+// Wurfbogen so anheben, dass er bei der Entfernung d unter dem Fadenkreuz ankommt
+function loft(dir, d, v) {
+  let h = Math.hypot(dir.x, dir.z) * d, y = dir.y * d;
+  if (h < 0.02) return;
+  const far = Math.min(1, 0.7 * v * v / (SHOT_G * h));   // weiter als gut werfbar: flach in Blickrichtung mit etwas Bogen
+  h *= far; y *= far;
+  const disc = v ** 4 - SHOT_G * (SHOT_G * h * h + 2 * y * v * v);
+  const a = disc > 0 ? Math.atan((v * v - Math.sqrt(disc)) / (SHOT_G * h)) : Math.max(Math.atan2(y, h), Math.PI / 5);
+  const k = Math.cos(a) / Math.hypot(dir.x, dir.z);
+  dir.set(dir.x * k, Math.sin(a), dir.z * k);
+}
+const TRACER = { nadel: 0xfff1b0, gummi: 0x8dff9a, klammer: 0xdfe8ff };
 function tryFire() {
-  if (state.mode !== 'play' || state.respawnT > 0 || state.fireCd > 0 || state.reloading > 0) return;
-  if (state.ammo <= 0) { sfx.empty(); reload(); state.fireCd = 0.25; return; }
-  state.ammo--; state.fireCd = 0.15;
-  sfx.shoot();
-  gun.position.z = GUN_Z + 0.0018; // Rückstoß
+  if (state.mode !== 'play' || state.respawnT > 0 || state.fireCd > 0 || state.swapT > 0) return;
+  const id = state.weapon, W = WEAPONS[id];
+  if (state.reloading > 0) { if (!W.perShell || state.ammo <= 0) return; state.reloading = 0; }   // Stück-für-Stück-Laden darf man abbrechen
+  if (state.ammo <= 0) {
+    sfx.empty(); state.fireCd = 0.25;
+    if (state.ammoRes > 0) reload();
+    else if (id !== 'nadel') { switchWeapon('nadel'); toast(W.name + ' ist leer', 'Vorratsdosen füllen sie wieder auf.', 1.8); }
+    return;
+  }
+  state.ammo--; state.fireCd = W.cd; state.emptyT = 0;
+  sfx[id === 'nadel' ? 'shoot' : id]();
+  gunKick = { nadel: 0.0018, gummi: 0.0034, klammer: 0.001, murmel: 0.0022, knall: 0.0016, brause: 0.0042 }[id];
+  camKick.p = Math.max(camKick.p, Math.min(W.kickMax, camKick.p + W.kick));
+  camKick.y += W.kick * rand(-0.3, 0.3);
   figKick();
   const origin = new THREE.Vector3(); playCam.getWorldPosition(origin);
-  const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(playCam.quaternion);
-  dir.x += rand(-0.004, 0.004); dir.y += rand(-0.004, 0.004); dir.normalize();
-  if (state.view === 'tp') {
-    // Außenansicht: erst den Punkt unter dem Fadenkreuz bestimmen, dann aus der Figur dorthin schießen
-    const aim = hitscan(origin, dir);
-    const T = origin.clone().addScaledVector(dir, Math.min(aim.best, 8));
-    origin.copy(muzzleWorld());
-    dir.copy(T).sub(origin);
-    if (dir.lengthSq() < 1e-10) dir.set(0, 0, -1); else dir.normalize();
+  const aim = new THREE.Vector3(0, 0, -1).applyQuaternion(playCam.quaternion);
+  if (W.auto && isTouch && settings.aimAssist && typeof aimAssist !== 'undefined') aimAssist.cone(origin, aim);
+  const spread = state.spread;
+  state.spread = Math.min(W.spreadMax, state.spread + W.grow);
+  const scatter = () => { const d = aim.clone(); d.x += rand(-spread, spread); d.y += rand(-spread, spread); d.z += rand(-spread, spread); return d.normalize(); };
+  const muzzle = muzzleWorld();
+  if (W.kind === 'proj') {
+    // Ziel unter dem Fadenkreuz bestimmen, dann von der Mündung dorthin werfen
+    const dir = scatter(), hit = hitscan(origin, dir), dist = Math.min(hit.best, 2);
+    const from = muzzle.clone();
+    const out = from.clone().sub(origin), l = out.length();
+    if (l > 1e-5 && worldBetween(origin, from)) from.copy(origin).addScaledVector(out, 0.3);   // Mündung steckt in der Wand
+    if (dist > 0.04) dir.multiplyScalar(dist).add(origin).sub(from).normalize();
+    if (id !== 'brause') loft(dir, Math.min(dist, 2), id === 'murmel' ? 1.2 : 0.9);
+    spawnShot(id, from, dir);
+    sparkBurst(from, 6, [W.color, 0xffffff], 0.12, 0.0016, 0.18);
+    return;
   }
-  const res = hitscan(origin, dir);
-  const { target, nest, toy } = res;
-  const end = origin.clone().addScaledVector(dir, Math.min(res.best, 8));
-  addTracer(muzzleWorld(), end);
-  const hitMark = () => { $('crosshair').classList.add('hit'); setTimeout(() => $('crosshair').classList.remove('hit'), 90); };
-  if (target) {
-    target.hp--; target.flash = 0.12; sfx.hit(); target.alarm = 6;
-    target.vel.x += dir.x * 0.15; target.vel.z += dir.z * 0.15; target.vel.y += 0.25; target.onGround = false;
-    hitMark();
-    addImpact(end, target.kind === 'fussel' ? 0xcfc8d6 : 0xe86a6a);
-    if (target.hp <= 0) killEnemy(target, 'spieler');
-  } else if (toy) {
-    hitMark(); addImpact(end, 0x7fd87f);
-    damageBoss(toy, 1);
-  } else if (nest) {
-    sfx.hit(); hitMark();
-    addImpact(end, 0xcfc8d6);
-    damageNest(nest, 1);
-  } else if (res.wall) {
-    addImpact(end, 0xfff1b0);
+  // Sofort-Treffer: je Ziel wird der Schaden aller Kugeln zusammen verbucht
+  const hits = new Map();
+  for (let i = 0, n = W.pellets || 1; i < n; i++) {
+    let from = origin;
+    const dir = scatter();
+    if (state.view === 'tp') {
+      // Außenansicht: erst den Punkt unter dem Fadenkreuz bestimmen, dann aus der Figur dorthin schießen
+      const a = hitscan(origin, dir);
+      const T = origin.clone().addScaledVector(dir, Math.min(a.best, 8));
+      from = muzzle;
+      dir.copy(T).sub(from);
+      if (dir.lengthSq() < 1e-10) dir.set(0, 0, -1); else dir.normalize();
+    }
+    const res = hitscan(from, dir), reach = W.range || 8;
+    const end = from.clone().addScaledVector(dir, Math.min(res.best, reach));
+    addTracer(muzzle, end, TRACER[id], id === 'gummi' ? 2.6 : id === 'klammer' ? 1.6 : 1);
+    if (res.best > reach) continue;
+    const key = res.target || res.toy || res.nest || res.boom;
+    if (key) {
+      let h = hits.get(key);
+      if (!h) hits.set(key, h = { t: { e: res.target, boss: res.toy, nest: res.nest, boom: res.boom }, dmg: 0, dir, end });
+      h.dmg += W.dmg;
+    } else if (res.wall) {
+      if (id === 'nadel') addImpact(end, 0xfff1b0);
+      else sparkBurst(end, id === 'gummi' ? 4 : 3, id === 'gummi' ? [0x5fd87a, 0xffd23a, 0xe8403a] : [0xffffff, 0xff9ab0, 0xbcd0ff], 0.18, 0.0017, 0.22);
+    }
+  }
+  for (const h of hits.values()) {
+    const t = h.t;
+    const killed = damageTarget(t, h.dmg, h.dir, id === 'gummi' ? 0.5 : id === 'klammer' ? 0.05 : 0.15);
+    markHit(killed);
+    const col = t.e ? (t.e.kind === 'fussel' ? 0xcfc8d6 : 0xe86a6a) : t.boss ? 0x7fd87f : 0xcfc8d6;
+    if (id === 'klammer') sparkBurst(h.end, 4, [col], 0.14, 0.002, 0.25); else addImpact(h.end, col);
   }
 }
 
@@ -3630,7 +4828,9 @@ function saveProgress() {
   const prev = loadProgress(w.roomId);
   writeProgress(w.roomId, {
     v: 1, done: w.objectives.filter(o => o.done).map(o => o.id), chapter: state.chapter, tools: { hook: state.tools.hook, glider: state.tools.glider },
-    ammoReserve: state.ammoRes, time: Math.round(state.time * 10) / 10, deaths: state.deaths, best: state.best || prev?.best || 0, won: state.won || state.free,
+    ammoReserve: state.wp.nadel.res,
+    weapons: { cur: state.weapon, have: ownedWeapons(), res: Object.fromEntries(ownedWeapons().map(id => [id, state.wp[id].res])) },
+    time: Math.round(state.time * 10) / 10, deaths: state.deaths, best: state.best || prev?.best || 0, won: state.won || state.free,
     toys: w.toySave ? { found: [...w.toySave.found], tamed: !!w.toySave.tamed, staub: state.staub, ring: w.toySave.ring, freeUsed: !!w.toySave.freeUsed } : (prev?.toys || undefined),
   });
 }
@@ -3657,12 +4857,6 @@ function refreshMenuSave() {
 // ---------- Aufbau ----------
 const objGroup = new THREE.Group();
 scene.add(objGroup);
-const glowTex = canvasTex(64, 64, g => {
-  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.4)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-});
-glowTex.wrapS = glowTex.wrapT = THREE.ClampToEdgeWrapping;
 function glowSprite(color, size, opacity = 1) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity }));
   s.scale.setScalar(size);
@@ -3748,7 +4942,7 @@ function recomputeChapter(announce = false) {
   let c = 3;
   for (let i = 1; i <= 3; i++) if (chapterOpen(i).length) { c = i; break; }
   if (announce && c !== state.chapter && c > state.chapter) {
-    toast(`Kapitel ${c} · ${CHAPTER_TITLES[c - 1]}`, c === 2 ? 'Mit dem Enterhaken (E) wird das Möbelgebirge begehbar.' : 'Der Gleiter trägt dich: Leertaste in der Luft.', 3.5);
+    toast(`Kapitel ${c} · ${CHAPTER_TITLES[c - 1]}`, c === 2 ? `Mit dem Enterhaken (${isTouch ? 'Haken-Knopf' : 'E'}) wird das Möbelgebirge begehbar.` : `Der Gleiter trägt dich: ${isTouch ? 'Sprungknopf' : 'Leertaste'} in der Luft.`, 3.5);
   }
   state.chapter = c;
   if (w.objectives) activateChapter(w);
@@ -3775,7 +4969,7 @@ function completeObjective(o, silent = false) {
   else if (o.type === 'nest') { state.score += 500; toast('Nest zerstört', '', 1.6); }
   else if (o.type === 'spiel') { state.score += 300; toast('Bonusziel geschafft', `${o.label} · +2 Funkenstaub`, 3); }
   else if (o.type === 'fund') { state.score += 300; toast('Ohrstecker im Lager', 'Geschafft.', 2); }
-  else if (o.type === 'werkzeug') toast(o.tool === 'hook' ? 'Enterhaken erhalten' : 'Gleiter erhalten', o.tool === 'hook' ? 'E oder rechte Maustaste wirft den Haken.' : 'Leertaste in der Luft klappt ihn auf und zu.', 3.5);
+  else if (o.type === 'werkzeug') toast(o.tool === 'hook' ? 'Enterhaken erhalten' : 'Gleiter erhalten', o.tool === 'hook' ? (isTouch ? 'Der Haken-Knopf wirft den Haken.' : 'E oder rechte Maustaste wirft den Haken.') : `${isTouch ? 'Sprungknopf' : 'Leertaste'} in der Luft klappt ihn auf und zu.`, 3.5);
   recomputeChapter(true);
   saveProgress();
 }
@@ -4024,8 +5218,11 @@ function updateTools() {
   tg.classList.toggle('stall', glide.on && glide.stallT > 0);
   tg.classList.toggle('locked', false);
   $('glide-txt').textContent = glide.on && glide.stallT > 0 ? 'Abriss!' : hasG ? 'Gleiter' : 'Schirm';
-  $('t-hook').classList.toggle('off', !state.tools.hook);
-  $('t-glide').classList.toggle('off', !hasG);
+  $('t-hook').hidden = !state.tools.hook;
+  $('t-reload').hidden = !(state.ammo < state.mag);
+  const air = glide.on || (!state.onGround && state.airT > 0.05 && !state.riding && !mantle.on && hook.s !== 'fest');
+  const jm = air ? (hasG ? 'glide' : 'umb') : 'jump', tj = $('t-jump');
+  if (tj.dataset.mode !== jm) { tj.dataset.mode = jm; tj.setAttribute('aria-label', jm === 'glide' ? 'Gleiter' : jm === 'umb' ? 'Schirm' : 'Sprung'); }
   $('glider-ribs').classList.toggle('show', glide.on && state.view === 'fp');
 }
 
@@ -4558,9 +5755,11 @@ function buildFigure(opts = {}) {
     fmesh(gcache('clip', () => new THREE.TubeGeometry(curve, 20, 0.018 * CM, 5)), m.metal, 0, 0, 0, hookG); }
   const reel = fmesh(gcache('reel', () => new THREE.TorusGeometry(0.085 * CM, 0.04 * CM, 6, 12)), m.rope, -0.06, 0.0, 0.06, hookG); reel.rotation.y = Math.PI / 2;
   // Schleuder in der rechten Hand
-  const sling = makeSling(); sling.scale.setScalar(0.6); sling.rotation.x = -Math.PI / 2; sling.position.set(0, -0.0022, -0.00144);
+  const sling = new THREE.Group(); sling.scale.setScalar(0.6); sling.rotation.x = -Math.PI / 2; sling.position.set(0, -0.0022, -0.00144);
   aR.hand.add(sling);
-  const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.0005, -0.0085); sling.add(muzzle);
+  const weapons = {};
+  for (const id of WEAPON_IDS) { weapons[id] = makeWeapon(id); weapons[id].visible = id === 'nadel'; sling.add(weapons[id]); }
+  const muzzle = weapons.nadel.userData.muzzle;
   // Schirm (offen) in der linken Hand, Gleiter an der Brust
   const umb = fjoint(aL.hand, 0, -0.08, 0);
   fmesh(gCyl(0.02, 0.02, 0.62, 5), m.stem, 0, 0.31, 0, umb);
@@ -4595,7 +5794,7 @@ function buildFigure(opts = {}) {
   for (const l of [lL, lR]) { l.bootFoot = mergeInto(l.ank, [l.foot, l.shaft], true); l.bootFoot.material = m.shoe; }
   root.traverse(o => { if (o.isMesh) o.castShadow = true; });
   const inst = {
-    root, body, preview: !!opts.preview, mats: m, tex, j: { hips, spine, chest, neck, headS, glasses, hairG, braid, aL, aR, lL, lR, collar, hood, bib: bibM, straps, skirt, packV, roll, umbF, hookG, umb, glider, sling, muzzle, torso },
+    root, body, preview: !!opts.preview, mats: m, tex, j: { hips, spine, chest, neck, headS, glasses, hairG, braid, aL, aR, lL, lR, collar, hood, bib: bibM, straps, skirt, packV, roll, umbF, hookG, umb, glider, sling, weapons, muzzle, torso },
     an: newAnim(), look: null,
   };
   inst.faceCanvas = [tex.open.image.getContext('2d'), tex.shut.image.getContext('2d')];
@@ -4788,7 +5987,7 @@ const figTmp = new THREE.Vector3();
 const muzzleWorld = () => {
   if (state.view === 'tp') { figure.updateMatrixWorld(true); return fig.muzzle.getWorldPosition(figTmp).clone(); }
   playCam.updateMatrixWorld(true);
-  return gun.localToWorld(new THREE.Vector3(0, 0.0005, -0.0085));
+  return gunModels[state.weapon].userData.muzzle.getWorldPosition(new THREE.Vector3());
 };
 const figKick = () => { figInst.an.recoil = 0.2; };
 const figHit = () => { figInst.an.hit = 0.25; };
@@ -4859,7 +6058,7 @@ function updateHands(dt) {
   if (!vis) return;
   const L = hands.left, tgt = handTmp.copy(L.base);
   if (state.reloading > 0) {
-    const k = Math.sin(Math.PI * THREE.MathUtils.clamp(1 - state.reloading / 1.1, 0, 1));
+    const k = Math.sin(Math.PI * THREE.MathUtils.clamp(1 - state.reloading / WEAPONS[state.weapon].reload, 0, 1));
     tgt.y -= 0.0045 * k; tgt.z += 0.0022 * k; tgt.x -= 0.0006 * k;
   }
   if (hook.s === 'fest' || hook.s === 'fly') {
@@ -5708,11 +6907,11 @@ function syncRider(toy) {
   state.pos.set(toy.body.pos.x + s[0] * c + s[2] * sn, toyFootY(toy) + s[1], toy.body.pos.z - s[0] * sn + s[2] * c);
 }
 function toyInput() {
-  const k = keys, t = touchState.move, tm = t.lengthSq() > 0.01;
+  const k = keys, t = touchState.move, tm = t.lengthSq() > 1e-6;
   const clamp1 = v => Math.max(-1, Math.min(1, v));
   const thr = clamp1((k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0) + (tm ? -t.y : 0));
   const steer = clamp1((k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0) + (tm ? t.x : 0));
-  return { thr, steer, boost: k.has('ShiftLeft') || k.has('ShiftRight') || (tm && t.length() > 0.95), space: k.has('Space') };
+  return { thr, steer, boost: k.has('ShiftLeft') || k.has('ShiftRight') || touchState.run, space: k.has('Space') };
 }
 // ---------- Platzierung, Bonusziele ----------
 // (x, y = Oberkante der Fläche, z) im Demo-Zimmer, je an einer Möbel-Verankerung (siehe furniturePoint)
@@ -5814,6 +7013,7 @@ function hurtEnemy(e, dmg, by, dirx = 0, dirz = 0, kb = 0.15) {
 const bossToy = () => toyList().find(t => t.state === 'boss');
 function damageNest(nest, dmg, by = 'spieler') {
   const boss = bossToy(), kp = toyById('knirsch');
+  if (nest.id === 'N3' && kp && !kp.tamed && nest.hp > 4) dmg = Math.min(dmg, nest.hp - 4);   // eine Rakete darf Knirschs Erwachen nicht überspringen
   nest.hp -= (boss || (kp && kp.pending > 0)) ? dmg * 0.5 : dmg;
   nest.flash = 0.12;
   for (const e of enemies) if (e.nest === nest) e.alarm = 6;
@@ -6363,7 +7563,7 @@ function updateToyHud() {
   const txt = info ? info.text : '';
   if (txt !== toyHud.promptTxt) { toyHud.promptTxt = txt; E.prompt.textContent = txt; E.prompt.hidden = !txt; }
   const btn = info && info.btn ? info.btn : '';
-  if (btn !== toyHud.btn) { toyHud.btn = btn; E.btn.hidden = !btn; E.btn.textContent = btn; }
+  if (btn !== toyHud.btn) { toyHud.btn = btn; E.btn.hidden = !btn; E.btn.setAttribute('aria-label', btn); E.btn.dataset.mode = btn === 'Absteigen' ? 'off' : 'wake'; }
   const act = toyList().find(t => t.state === 'wach');
   if (act) {
     if (act.def.name !== toyHud.energyName) { toyHud.energyName = act.def.name; E.name.textContent = act.def.name + ' · Aufziehfeder'; E.energy.hidden = false; }
@@ -6389,18 +7589,31 @@ function updateToyHud() {
 // Ein Spielbild: Waffe, feste Physikschritte, Gegner, Krümel, Wellen, Anzeige
 function simulate(dt) {
   state.fireCd = Math.max(0, state.fireCd - dt);
+  state.swapT = Math.max(0, state.swapT - dt);
+  const W = WEAPONS[state.weapon];
   if (state.reloading > 0) {
     state.reloading -= dt;
-    if (state.reloading <= 0) { state.reloading = 0; const take = Math.min(state.mag - state.ammo, state.ammoRes); state.ammo += take; state.ammoRes -= take; }
+    if (state.reloading <= 0) {
+      state.reloading = 0;
+      const take = Math.min(W.perShell ? 1 : state.mag - state.ammo, state.ammoRes); state.ammo += take; state.ammoRes -= take;
+      if (W.perShell) reload();   // Gummibänder einzeln nachlegen
+    }
   }
-  if (state.ammoRes <= 0) { state.ammoRegen += dt; if (state.ammoRegen >= 4) { state.ammoRegen = 0; state.ammoRes = 1; } } else state.ammoRegen = 0;
-  if (mouseDown || touchState.firing) tryFire();
+  // leeres Magazin lädt von selbst nach
+  if (state.ammo <= 0 && state.ammoRes > 0 && state.reloading <= 0 && state.swapT <= 0) { if ((state.emptyT += dt) >= 0.25) { state.emptyT = 0; reload(); } } else state.emptyT = 0;
+  const nadel = state.wp.nadel;   // die Schleuder bleibt nie leer
+  if (nadel.res <= 0) { state.ammoRegen += dt; if (state.ammoRegen >= 4) { state.ammoRegen = 0; nadel.res = 1; } } else state.ammoRegen = 0;
+  const trigger = mouseDown || touchState.firing;
+  if (!trigger) state.spread = Math.max(W.spread, state.spread - 0.03 * dt);
+  if (trigger) tryFire();
   if (state.respawnT > 0) { state.respawnT -= dt; if (state.respawnT <= 0) respawn(); }
   stepPhysics(dt);
   stepEnemies(dt);
   if (state.respawnT <= 0) { stepCrumbs(dt); stepObjectives(dt); }
+  if (state.mode === 'play') stepArsenal(dt);
   updateToys(dt);
   probeHook(dt);
+  aimAssist.update(dt);
   state.hurtFlash = Math.max(0, state.hurtFlash - dt * 1.5);
   updateView(dt);
   updateHud();
@@ -6816,6 +8029,7 @@ function sanitizeSettings(raw) {
   const num = (v, lo, hi, d) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
   out.volume = Math.round(num(o.volume, 0, 100, out.volume)); out.muted = o.muted === true;
   out.sens = num(o.sens, 0.5, 2, 1); out.touch = num(o.touch, 0.5, 2, 1); out.invertY = o.invertY === true;
+  out.aimAssist = o.aimAssist !== false; out.autoFire = o.autoFire !== false; out.btnScale = num(o.btnScale, 0.85, 1.3, 1); out.lefty = o.lefty === true;
   return out;
 }
 const saveSettings = () => { lsSet('winzling.settings', JSON.stringify(settings)); };
@@ -6826,6 +8040,15 @@ function syncSettingsUI() {
   $('set-sens').value = settings.sens; $('set-sens-out').textContent = fmtX(settings.sens);
   $('set-touch').value = settings.touch; $('set-touch-out').textContent = fmtX(settings.touch);
   $('set-invert').checked = settings.invertY;
+  $('set-aim').checked = settings.aimAssist; $('set-auto').checked = settings.autoFire; $('set-lefty').checked = settings.lefty;
+  $('set-btn').value = settings.btnScale; $('set-btn-out').textContent = fmtX(settings.btnScale);
+  applyTouchSettings();
+}
+// Knopfgröße und Linkshänder wirken über CSS
+function applyTouchSettings() {
+  document.documentElement.style.setProperty('--tb', settings.btnScale);
+  document.documentElement.classList.toggle('lefty', settings.lefty);
+  $('touch').classList.toggle('lefty', settings.lefty);
 }
 function syncViewButtons() { document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === state.view))); }
 function initSettings() {
@@ -6836,6 +8059,8 @@ function initSettings() {
   $('set-sens').addEventListener('input', e => { settings.sens = +e.target.value; syncSettingsUI(); saveSettings(); });
   $('set-touch').addEventListener('input', e => { settings.touch = +e.target.value; syncSettingsUI(); saveSettings(); });
   $('set-invert').addEventListener('change', e => { settings.invertY = e.target.checked; saveSettings(); });
+  for (const [id, k] of [['set-aim', 'aimAssist'], ['set-auto', 'autoFire'], ['set-lefty', 'lefty']]) $(id).addEventListener('change', e => { settings[k] = e.target.checked; applyTouchSettings(); saveSettings(); });
+  $('set-btn').addEventListener('input', e => { settings.btnScale = +e.target.value; syncSettingsUI(); saveSettings(); });
   document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => { if (!state.riding) setView(b.dataset.view); }));
 }
 
@@ -7542,6 +8767,7 @@ if (/[?&]debug=1/.test(location.search)) {
     tp: (x, y, z) => { resetMovers(); state.pos.set(x, y, z); state.vel.set(0, 0, 0); state.onGround = false; },
     give: t => { if (t === 'hook' || t === 'glider') { state.tools[t] = true; const o = state.world.objectives?.find(q => q.type === 'werkzeug' && q.tool === t); if (o) completeObjective(o, true); } },
     get objectives() { return state.world.objectives; },
+    arm: () => { for (const id of WEAPON_IDS) { const w = state.wp[id]; w.have = true; w.ammo = WEAPONS[id].mag; w.res = WEAPONS[id].max; } wpHudKey = ''; if (state.world?.finds) { for (const f of state.world.finds) weaponGroup.remove(f.mesh); state.world.finds.length = 0; } updateWeaponHud(); },
     get toys() { return state.world.toys; },
     wake: id => { const t = toyById(id); if (t) { if (t.state !== 'schlaf') sleepToy(t, 'still'); t.cd = 0; wakeToy(t, 'spieler'); } return !!t; },
     staub: n => { state.staub = THREE.MathUtils.clamp(state.staub + (n ?? TOYC.staubMax), 0, TOYC.staubMax); toyHud.dirty = true; },
@@ -7549,13 +8775,15 @@ if (/[?&]debug=1/.test(location.search)) {
   };
 }
 window.__winzling = {
+  WEAPONS, switchWeapon, reload, explode, aimTargets, shots, spawnShot, stepShots, stepArsenal, stepWeaponFx, weaponFx, boomLight, FX_LIMITS, hitBoom, camKick, gun, gunModels, weaponGroup, giveWeapon, initArsenal, updateHud,
+  get boomQueue() { return boomQueue; }, get boomShake() { return boomShake; },
   state, enemies, startDemo: () => $('btn-demo').click(), keys, P,
   stepPlayer, stepPhysics, stepEnemies, stepEnemyPhysics, simulate, findWalkable, tryFire, scene, playCam, orbitCam, calib, renderer, THREE,
   spawnEnemy, crumbs, effects, setMode, applyCalibration, touchState, marker, resolveCapsule, moveBody, playerBody, PHYS_DT, queueJump,
   foto, buildPhotoWorld, playPhotoRoom, ingestPhoto, fotoIdFor, fotoAssign, fotoAssignMany, fotoFetch, fotoStore, fotoRemove, ROOM0, getUsePL: () => !dragMode, look, clock, detectUp, detectFloorY, loadScanFile,
   TOYS, TOYC, wakeToy, sleepToy, tryWakeToy, toyAction, mount, dismount, stepToysPhysics, updateToys, toyById, toyList, toyFree, toyFootY, toySpheres, toySB, damageNest, damageBoss, addStaub, furniturePoint, toyPlanFor, makeToyMesh, toyPromptInfo, bossToy, TOY_PLACES, TOY_GOALS, RING_POS, hook, glide, mantle, HOOK, fireHook, hookTarget, releaseHook, tryMantle, findLedgeAhead, updraftLift, hasClearance, sphereFree, probeGround, resetMovers,
   GFX, setGfx, setView, figure, fig, rope, muzzleWorld, updateFigure, updateRope, renderFrame, loadPost, startGame, completeObjective, stepObjectives, stepCrumbs, die, respawn, toLager, hitscan, destroyNest, trackList, saveProgress, loadProgress, roomIdFor,
-  ui, settings, applyMaster, get masterGain() { return masterGain; }, get avatarLook() { return avatarLook; }, sanitizeLook, buildFigure, applyLook, applyLookAll, animateInst, countTris, stage, stageStep, figInst, figKick, figHit, hands, updateHands, LOOK_LISTS, LOOK_DEFAULT, PAL, SCREENS, showScreen, goUp, showMenu, confirmModal, closeModal, sanitizeSettings, edSaveNow, edRandom, menuToast, showPauseSettings, pause, resume, drawPv,
+  aimAssist, resetTouchInput, ui, settings, applyMaster, get masterGain() { return masterGain; }, get avatarLook() { return avatarLook; }, sanitizeLook, buildFigure, applyLook, applyLookAll, animateInst, countTris, stage, stageStep, figInst, figKick, figHit, hands, updateHands, LOOK_LISTS, LOOK_DEFAULT, PAL, SCREENS, showScreen, goUp, showMenu, confirmModal, closeModal, sanitizeSettings, edSaveNow, edRandom, menuToast, showPauseSettings, pause, resume, drawPv,
   buildObjectives, generateScanObjectives, SCAN_STATS, DEMO_OBJECTIVES, toggleView, spawnCrumb, setWorld, getDemoWorld, updateView, seedFrom, winGame, objectsOf: () => state.world.objectives,
 };
 
