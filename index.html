@@ -983,66 +983,73 @@ function canvasTex(w, h, draw, repeat = [1, 1]) {
 function rand(a, b) { return a + Math.random() * (b - a); }
 function seeded(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 
-const woodTex = canvasTex(1024, 1024, (g, w, h) => {
+// Zeit für Texturen und Umgebungs-Map (Ausgabe als __gfx.ms)
+const gfxInfo = { ms: 0, calls: () => renderer.info.render.calls };
+const gfxTimed = f => { const t = performance.now(), r = f(); gfxInfo.ms += performance.now() - t; return r; };
+window.__gfx = gfxInfo;
+
+const woodTex = gfxTimed(() => canvasTex(1024, 1024, (g, w, h) => {
   const r = seeded(7);
   const plankH = 128; // 0,15 m bei 1,2 m Kachel
+  const base = new THREE.Color('#b98a5c'), hsl = base.getHSL({}, THREE.SRGBColorSpace), c = new THREE.Color();
   for (let y = 0; y < h; y += plankH) {
     let x = -Math.floor(r() * 600);
     while (x < w) {
       const len = 500 + r() * 500;
-      const base = [168 + r() * 30, 116 + r() * 22, 70 + r() * 16];
-      g.fillStyle = `rgb(${base[0]|0},${base[1]|0},${base[2]|0})`;
+      g.fillStyle = c.setHSL(hsl.h + (r() - 0.5) * 0.02, hsl.s * (0.9 + r() * 0.2), hsl.l * (0.9 + r() * 0.2), THREE.SRGBColorSpace).getStyle();
       g.fillRect(x, y, len, plankH);
-      for (let i = 0; i < 60; i++) {
+      // Maserung: dunkle und helle Fasern, ab und zu ein Ast
+      for (let i = 0; i < 80; i++) {
         const gy = y + r() * plankH;
-        g.strokeStyle = `rgba(70,40,15,${0.05 + r() * 0.12})`;
-        g.lineWidth = 0.6 + r() * 1.6;
+        g.strokeStyle = i % 4 ? `rgba(92,54,24,${0.06 + r() * 0.16})` : `rgba(246,214,165,${0.08 + r() * 0.14})`;
+        g.lineWidth = 0.6 + r() * 2;
         g.beginPath();
         const amp = 1 + r() * 3, freq = 0.004 + r() * 0.01, ph = r() * 6;
-        for (let xx = x; xx < x + len; xx += 8) {
+        for (let xx = x; xx <= x + len; xx += 8) {
           const yy = gy + Math.sin(xx * freq + ph) * amp;
           xx === x ? g.moveTo(xx, yy) : g.lineTo(xx, yy);
         }
         g.stroke();
       }
-      g.fillStyle = 'rgba(40,22,8,0.85)';
-      g.fillRect(x, y, 2, plankH);
+      if (r() < 0.3) {
+        const kx = x + 40 + r() * (len - 80), ky = y + 30 + r() * (plankH - 60);
+        for (let i = 4; i > 0; i--) { g.strokeStyle = `rgba(74,42,18,${0.5 - i * 0.08})`; g.lineWidth = 2; g.beginPath(); g.ellipse(kx, ky, i * 7, i * 2.6, 0, 0, 7); g.stroke(); }
+      }
+      g.fillStyle = '#4a3220';
+      g.fillRect(x, y, 2.5, plankH);
       x += len;
     }
-    g.fillStyle = 'rgba(35,20,8,0.9)';
+    g.fillStyle = '#4a3220';
     g.fillRect(0, y, w, 3);
+    g.fillStyle = 'rgba(255,228,190,0.25)';
+    g.fillRect(0, y + 3, w, 1.5);
   }
-  // Staubkörner und Kratzer: aus 2 cm Höhe sieht man alles
-  for (let i = 0; i < 2500; i++) {
-    g.fillStyle = r() < 0.5 ? 'rgba(255,240,210,0.25)' : 'rgba(30,18,8,0.25)';
-    g.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2);
-  }
-}, [4 / 1.2, 3.5 / 1.2]);
+}, [4 / 1.2, 3.5 / 1.2]));
 
-const rugTex = canvasTex(1024, 704, (g, w, h) => {
-  const r = seeded(3);
-  g.fillStyle = '#2f5d73'; g.fillRect(0, 0, w, h);
-  g.fillStyle = '#e9d8b0'; g.fillRect(40, 40, w - 80, h - 80);
-  g.fillStyle = '#b8483c'; g.fillRect(70, 70, w - 140, h - 140);
-  g.fillStyle = '#2f5d73';
-  for (let x = 120; x < w - 100; x += 96) for (let y = 120; y < h - 100; y += 96) {
-    g.save(); g.translate(x + 24, y + 24); g.rotate(Math.PI / 4); g.fillRect(-20, -20, 40, 40);
-    g.fillStyle = '#e9d8b0'; g.fillRect(-8, -8, 16, 16); g.fillStyle = '#2f5d73'; g.restore();
+const rugTex = gfxTimed(() => canvasTex(1024, 704, (g, w, h) => {
+  const RED = '#8c4340', BLUE = '#2c5466', CREAM = '#dccdad', MUSTARD = '#bd9348';
+  const frame = (i, col) => { g.fillStyle = col; g.fillRect(i, i, w - 2 * i, h - 2 * i); };
+  frame(0, BLUE); frame(16, CREAM); frame(24, BLUE); frame(46, CREAM); frame(54, RED); frame(92, MUSTARD); frame(98, RED);
+  const diamond = (x, y, s, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + s, y); g.lineTo(x, y + s); g.lineTo(x - s, y); g.fill(); };
+  // Zackenfries in der roten Bordüre
+  for (let x = 76; x <= w - 70; x += 36.6) for (const y of [73, h - 73]) diamond(x, y, 12, CREAM);
+  for (let y = 108; y <= h - 100; y += 36.6) for (const x of [73, w - 73]) diamond(x, y, 12, CREAM);
+  // Rautenfeld, abwechselnd Creme und Senf
+  for (let j = 0, y = 148; y < h - 120; y += 102, j++) for (let i = 0, x = 154; x < w - 120; x += 102, i++) {
+    const a = (i + j) % 2 ? MUSTARD : CREAM;
+    diamond(x, y, 34, BLUE); diamond(x, y, 23, a); diamond(x, y, 9, RED);
+    if (i < 7 && j < 4) diamond(x + 51, y + 51, 8, a);
   }
-  for (let i = 0; i < 40000; i++) {
-    g.fillStyle = `rgba(${r() < 0.5 ? '0,0,0' : '255,255,255'},${0.05 + r() * 0.08})`;
-    g.fillRect(r() * w, r() * h, 1, 2 + r() * 3);
-  }
-});
+}));
 
-const wallTex = canvasTex(512, 512, (g, w, h) => {
+const wallTex = gfxTimed(() => canvasTex(512, 512, (g, w, h) => {
   const r = seeded(11);
-  g.fillStyle = '#d9d3c4'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#e4d9c6'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 9000; i++) {
-    g.fillStyle = `rgba(${r() < 0.5 ? '90,80,60' : '255,255,250'},${0.03 + r() * 0.05})`;
+    g.fillStyle = `rgba(${r() < 0.5 ? '120,100,70' : '255,252,244'},${0.03 + r() * 0.05})`;
     g.fillRect(r() * w, r() * h, 2, 2);
   }
-}, [4, 2.5]);
+}, [4, 2.5]));
 
 const fuzzTex = canvasTex(256, 256, (g, w, h) => {
   const r = seeded(5);
@@ -1068,6 +1075,7 @@ const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 
 
 // ---------------- Grafik-Kit (Schnittstelle, siehe docs/SPEC-grafik.md §1) ----------------
 const GFXU = { uDetail: { value: 1 } };
+let WD_Q = 1;   // 0 = Schnell (nur Helligkeit), 1 = mit Normalen und Rauheit
 // Quader mit Fase, zentriert, Außenmaße wie BoxGeometry(w, h, d), nicht indiziert
 function roundBox(w, h, d, r = 0.004, seg = 2) {
   const g = new RoundedBoxGeometry(w, h, d, seg, Math.min(r, 0.25 * Math.min(w, h, d)));
@@ -1083,13 +1091,351 @@ function tint(geo, hex, shade = null) {
   g.setAttribute('color', new THREE.BufferAttribute(a, 3));
   return g;
 }
+// Dreiecke umfärben, deren Normalen alle pred erfüllen (z. B. Buchschnitt, dunkle Kante); k hellt auf oder dunkelt ab
+function faceTint(geo, hex, pred, k = 1) {
+  const n = geo.attributes.normal, col = geo.attributes.color, c = new THREE.Color(hex).multiplyScalar(k), v = new THREE.Vector3();
+  for (let i = 0; i < n.count; i += 3) if ([0, 1, 2].every(j => pred(v.fromBufferAttribute(n, i + j)))) for (let j = 0; j < 3; j++) col.setXYZ(i + j, c.r, c.g, c.b);
+  return geo;
+}
+// Normalen im Randstreifen (Breite rim) zur Kante biegen: wirkt gepolstert, die Silhouette bleibt
+function softNormals(geo, rim = 0.04) {
+  geo.computeBoundingBox();
+  const b = geo.boundingBox, p = geo.attributes.position, n = geo.attributes.normal, v = new THREE.Vector3(), q = new THREE.Vector3();
+  const mid = b.getCenter(new THREE.Vector3()), half = b.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+  for (let i = 0; i < p.count; i++) {
+    q.fromBufferAttribute(p, i).sub(mid); v.fromBufferAttribute(n, i);
+    for (const a of ['x', 'y', 'z']) { const s = Math.min(rim, half[a]); v[a] += 0.55 * Math.sign(q[a]) * THREE.MathUtils.smoothstep(Math.abs(q[a]), half[a] - s, half[a]); }
+    v.normalize(); n.setXYZ(i, v.x, v.y, v.z);
+  }
+  return geo;
+}
+// Gefaster Quader mit zusätzlichem Stützring im Abstand rim von den Kanten (für softNormals)
+function padBox(w, h, d, r, rim) {
+  const g = new THREE.BoxGeometry(1, 1, 1, 6, 6, 6).toNonIndexed(), p = g.attributes.position, n = g.attributes.normal;
+  const half = [w / 2, h / 2, d / 2], v = [0, 0, 0], q = [0, 0, 0];
+  for (let i = 0; i < p.count; i++) {
+    for (let a = 0; a < 3; a++) {
+      const t = Math.round(p.array[i * 3 + a] * 6), H = half[a], m = Math.min(rim, H * 0.8);
+      v[a] = Math.sign(t) * [0, H - m, H - r, H][Math.abs(t)];
+      q[a] = THREE.MathUtils.clamp(v[a], -(H - r), H - r);
+    }
+    const len = Math.hypot(v[0] - q[0], v[1] - q[1], v[2] - q[2]) || 1;
+    for (let a = 0; a < 3; a++) { const d0 = (v[a] - q[a]) / len; n.array[i * 3 + a] = d0; p.array[i * 3 + a] = q[a] + d0 * r; }
+  }
+  return g;
+}
+
+// ---- Mikrodetail: kachelbare 256²-Textur, rg = Höhengradient, b = Helligkeit, a = Rauheit ----
+const detailTexCache = {};
+function makeDetailTex(kind) {
+  const N = 256, h = new Float32Array(N * N), b = new Float32Array(N * N), a = new Float32Array(N * N).fill(0.5), r = seeded(31);
+  const at = (x, y) => ((y + N) % N) * N + ((x + N) % N);
+  const noise = cells => {   // kachelbares Wertrauschen 0..1
+    const v = Array.from({ length: cells * cells }, r), s = t => t * t * (3 - 2 * t);
+    return (x, y) => {
+      const fx = x / N * cells, fy = y / N * cells, ix = Math.floor(fx), iy = Math.floor(fy), u = s(fx - ix), w = s(fy - iy);
+      const g = (i, j) => v[((j % cells) + cells) % cells * cells + ((i % cells) + cells) % cells];
+      return (g(ix, iy) * (1 - u) + g(ix + 1, iy) * u) * (1 - w) + (g(ix, iy + 1) * (1 - u) + g(ix + 1, iy + 1) * u) * w;
+    };
+  };
+  let k = 1;
+  if (kind === 'teppich') {
+    k = 1.9;
+    const cell = Array.from({ length: 64 }, () => [(r() - 0.5) * 0.26, (r() - 0.5) * 0.3, (r() - 0.5) * 0.24, (r() - 0.5) * 1.1, 0.75 + r() * 0.35]), fuzz = noise(96);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const cy = y >> 5, xx = (x + (cy & 1) * 16) % N, [cb, jx, jy, ang, high] = cell[cy * 8 + (xx >> 5)];
+      const px = (xx % 32) / 16 - 1 + 1 / 32 - jx * 0.5, py = (y % 32) / 16 - 1 + 1 / 32 - jy * 0.5;
+      const du = px * Math.cos(ang * 0.5) + py * Math.sin(ang * 0.5), dv = py * Math.cos(ang * 0.5) - px * Math.sin(ang * 0.5);
+      const dome = Math.sqrt(Math.max(0, 1 - 0.85 * du * du - 2 * dv * dv)) * high, fib = Math.sin((du * 0.7 + dv * 1.6 + ang) * 11), f = fuzz(x, y) - 0.5, i = y * N + x;
+      h[i] = dome * (1 + 0.22 * fib) + f * 0.5;
+      b[i] = 0.5 + cb + (dome - 0.55) * 0.22 + fib * 0.07 * dome + f * 0.35;
+      a[i] = 0.75 - 0.3 * dome;
+    }
+  } else if (kind === 'holz') {
+    k = 1.3;
+    const n1 = noise(4), n2 = noise(24), pore = new Float32Array(N * N);
+    for (let j = 0; j < 400; j++) {
+      const px = (r() * N) | 0, py = (r() * N) | 0, depth = 0.5 + r() * 0.5;
+      for (let y = -2; y <= 2; y++) for (let x = -8; x <= 8; x++) {
+        const e = 1 - (x / 7) ** 2 - (y / 1.2) ** 2;
+        if (e > 0) { const i = at(px + x, py + y); pore[i] = Math.max(pore[i], Math.min(1, e * 2) * depth); }
+      }
+    }
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const i = y * N + x, grain = Math.sin(2 * Math.PI * 9 * y / N + 5 * n1(x, y));
+      h[i] = 0.6 + 0.2 * grain - 0.55 * pore[i] + 0.1 * n2(x, y);
+      b[i] = 0.5 + 0.09 * grain - 0.26 * pore[i] + 0.16 * (n2(x, y * 4) - 0.5);
+      a[i] = 0.5 + 0.4 * pore[i] - 0.12 * grain;
+    }
+  } else if (kind === 'putz') {
+    k = 2.6;
+    const n = [noise(12), noise(32), noise(80)];
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const i = y * N + x, v = 0.55 * n[0](x, y) + 0.3 * n[1](x, y) + 0.15 * n[2](x, y);
+      h[i] = v; b[i] = 0.5 + (v - 0.5) * 0.7;
+    }
+  } else {   // stoff: Leinwandbindung, 16 × 16 Fäden
+    k = 1.1;
+    const tx = Array.from({ length: 16 }, () => (r() - 0.5) * 0.25), ty = Array.from({ length: 16 }, () => (r() - 0.5) * 0.25);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const i = y * N + x, cu = Math.abs(Math.sin(Math.PI * (x + 0.5) / 16)), cv = Math.abs(Math.sin(Math.PI * (y + 0.5) / 16)), over = ((x >> 4) + (y >> 4)) & 1;
+      h[i] = over ? cu * (0.6 + 0.4 * cv) : cv * (0.6 + 0.4 * cu);
+      b[i] = 0.5 + (h[i] - 0.6) * 0.45 + (over ? tx[x >> 4] : ty[y >> 4]);
+    }
+  }
+  const px = new Uint8Array(N * N * 4), u8 = v => Math.max(0, Math.min(255, Math.round(v * 255)));
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = y * N + x;
+    px.set([u8(0.5 + (h[at(x + 1, y)] - h[at(x - 1, y)]) * k * 0.5), u8(0.5 + (h[at(x, y + 1)] - h[at(x, y - 1)]) * k * 0.5), u8(b[i]), u8(a[i])], i * 4);
+  }
+  const t = new THREE.DataTexture(px, N, N);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+  t.anisotropy = 4; t.needsUpdate = true;
+  return t;
+}
+const DETAIL = {   // scale in m, amp = [Helligkeit, Normale, Rauheit], fade in m
+  holz: { scale: 0.04, amp: [0.25, 0.5, 0.35], fade: [0.6, 2.5] },
+  teppich: { scale: 0.016, amp: [0.55, 1.0, 0.15], fade: [0.35, 1.2] },
+  putz: { scale: 0.03, amp: [0.1, 0.6, 0], fade: [0.35, 1.2] },
+  stoff: { scale: 0.008, amp: [0.3, 0.9, 0.1], fade: [0.25, 0.9] },
+};
+const detailMats = new Set();
+// Welt- bzw. UV-bezogenes Mikrodetail in ein Standardmaterial einbauen (genau zwei Programmvarianten: WD_Q 0 / 1)
+function detailMat(mat, kind, o = {}) {
+  const c = { ...DETAIL[kind], ...o };
+  const u = {
+    uWdTex: { value: detailTexCache[kind] ||= gfxTimed(() => makeDetailTex(kind)) },
+    uWdScale: { value: c.scale }, uWdAmp: { value: new THREE.Vector3(...c.amp) }, uWdFade: { value: new THREE.Vector2(...c.fade) },
+    uKnot: { value: new THREE.Vector2(...(c.knot || [0, 0])) }, uDetail: GFXU.uDetail,
+  };
+  mat.customProgramCacheKey = () => 'wd' + WD_Q;
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, u);
+    const varyings = 'varying vec3 vWdP;\nvarying vec3 vWdN;\n';
+    sh.vertexShader = varyings + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvWdP = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWdN = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = `#define WD_Q ${WD_Q}\n${varyings}uniform sampler2D uWdTex;\nuniform float uWdScale;\nuniform float uDetail;\nuniform vec3 uWdAmp;\nuniform vec2 uWdFade;\nuniform vec2 uKnot;\n` + sh.fragmentShader
+      .replace('#include <map_fragment>', `
+        vec3 wdA = abs(vWdN);
+        vec3 wdT = wdA.y > .5 ? vec3(1,0,0) : vec3(0,1,0);
+        vec3 wdB = wdA.y > .5 ? vec3(0,0,1) : (wdA.x > .5 ? vec3(0,0,1) : vec3(1,0,0));
+        vec2 wdUv = vec2(dot(vWdP, wdT), dot(vWdP, wdB)) / uWdScale;
+        float wdF = uDetail * (1. - smoothstep(uWdFade.x, uWdFade.y, length(vViewPosition)));
+        #ifdef USE_MAP
+          vec2 mUv = vMapUv;
+          if (uKnot.x > 0.) { mUv = mix(vMapUv, (floor(vMapUv / uKnot) + .5) * uKnot, step(.01, wdF)); wdUv = vMapUv / (uKnot * 8.); }
+          diffuseColor *= textureGrad(map, mUv, dFdx(vMapUv), dFdy(vMapUv));
+        #endif
+        vec4 wd = texture2D(uWdTex, wdUv);
+        #if WD_Q > 0
+          vec4 wd2 = texture2D(uWdTex, wdUv * .23 + .37);
+        #else
+          vec4 wd2 = vec4(.5);
+        #endif
+        diffuseColor.rgb *= 1. + wdF * uWdAmp.x * ((wd.b - .5) * 2. + (wd2.b - .5));`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        #if WD_Q > 0
+          roughnessFactor = clamp(roughnessFactor + wdF * uWdAmp.z * (wd.a - .5), .04, 1.);
+        #endif`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        #if WD_Q > 0
+          vec2 wdG = (wd.rg - .5) * 2. + (wd2.rg - .5);
+          normal = normalize(normal - wdF * uWdAmp.y * (wdG.x * (viewMatrix * vec4(wdT, 0.)).xyz + wdG.y * (viewMatrix * vec4(wdB, 0.)).xyz));
+        #endif`);
+  };
+  detailMats.add(mat);
+  mat.addEventListener('dispose', () => detailMats.delete(mat));
+  return mat;
+}
+
+// ---- Deko-Atlas 1024²: Buchrücken, Poster, Bildschirm, Tastatur, Fensterblick, Türfüllung, Klötzchen ----
+const ATLAS = {   // [x, y, w, h] in Pixeln
+  ruecken: i => [i * 64 + 2, 2, 60, 252], fenster: [514, 2, 508, 424], poster: i => [i * 250 + 2, 442, 236, 316],
+  schirm: [752, 442, 268, 176], tasten: [752, 632, 268, 176], tuer: [2, 772, 220, 248], klotz: i => [232 + i * 104, 866, 96, 96], weiss: [1000, 1000, 16, 16],
+};
+const LETTERS = [['W', '#b8483c'], ['I', '#2f5d73'], ['N', '#5f8f4e'], ['Z', '#7b5aa6'], ['L', '#d49a35']];
+function drawAtlas(g) {
+  const r = seeded(41);
+  const cell = ([x, y, w, h], f) => { g.save(); g.translate(x, y); g.beginPath(); g.rect(-2, -2, w + 4, h + 4); g.clip(); f(w, h); g.restore(); };
+  const fill = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  const poly = (c, pts) => { g.fillStyle = c; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.fill(); };
+  const disc = (c, x, y, s) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, s, 0, 7); g.fill(); };
+  fill('#fff', 0, 0, 1024, 1024);
+  // Buchrücken in Graustufen (die Farbe kommt aus der Vertexfarbe)
+  for (let i = 0; i < 8; i++) cell(ATLAS.ruecken(i), (w, h) => {
+    fill('#d6d6d6', -2, -2, w + 4, h + 4);
+    const sh = g.createLinearGradient(0, 0, w, 0); sh.addColorStop(0, 'rgba(0,0,0,.35)'); sh.addColorStop(0.22, 'rgba(0,0,0,0)'); sh.addColorStop(0.6, 'rgba(255,255,255,.18)'); sh.addColorStop(1, 'rgba(0,0,0,.3)');
+    fill(sh, 0, 0, w, h);
+    const bands = [[18, 6], [32, 2], [h - 40, 2], [h - 30, 8]];
+    if (i % 3 === 0) fill('#7a7a7a', 0, 46, w, 82);
+    if (i % 3 === 1) fill('#f4f4f4', 8, 56, w - 16, 104);
+    for (const [y, t] of bands) if (i % 4 !== 2 || t > 2) fill(i % 2 ? '#fff' : '#6a6a6a', 0, y, w, t);
+    for (let y = 58; y < 150; y += 8 + (i % 3) * 3) fill(i % 3 === 1 ? '#555' : '#fff', 16 + r() * 8, y, 18 + r() * 10, 3);
+    disc(i % 2 ? '#fff' : '#777', w / 2, h - 62, 7 + (i % 3) * 2);
+  });
+  // Fensterblick: Abendhimmel, Sonnenschein, dunstige Dächer
+  cell(ATLAS.fenster, (w, h) => {
+    const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#8fb6da'); sky.addColorStop(0.45, '#a9c8e2'); sky.addColorStop(0.8, '#ffd9a0');
+    fill(sky, -2, -2, w + 4, h + 4);
+    const sun = g.createRadialGradient(w * 0.72, h * 0.3, 0, w * 0.72, h * 0.3, h * 0.5); sun.addColorStop(0, '#fffbe8'); sun.addColorStop(0.12, 'rgba(255,240,200,.85)'); sun.addColorStop(1, 'rgba(255,220,160,0)');
+    fill(sun, 0, 0, w, h);
+    for (let i = 0; i < 6; i++) { const cx = r() * w, cy = h * (0.12 + r() * 0.3); for (let j = 0; j < 7; j++) disc('rgba(255,244,228,.28)', cx + j * 17 - 50, cy + r() * 12, 12 + r() * 14); }
+    for (const [base, col] of [[0.74, 'rgba(141,154,134,.55)'], [0.84, '#8d9a86'], [0.93, '#748170']]) for (let x = -20; x < w;) {
+      const bw = 40 + r() * 70, top = h * (base + r() * 0.06);
+      if (r() < 0.3) disc(col, x + 20, top + 8, 22 + r() * 16);
+      poly(col, [[x, h + 2], [x, top], [x + bw / 2, top - 14 - r() * 18], [x + bw, top], [x + bw, h + 2]]);
+      for (let k = 0; k < 2; k++) fill('rgba(255,214,150,.55)', x + 10 + k * 20, top + 10, 7, 9);
+      x += bw + r() * 14;
+    }
+  });
+  // Poster: Rakete mit Maßstrich, Bergpanorama, Kinderzeichnung
+  cell(ATLAS.poster(0), (w, h) => {
+    fill('#2c5466', -2, -2, w + 4, h + 4);
+    for (let i = 0; i < 40; i++) disc('#f6efd8', r() * w, r() * h, 1 + r() * 1.6);
+    disc('#c9983e', w - 44, 52, 22);
+    poly('#f2ede3', [[96, 70], [128, 122], [128, 220], [64, 220], [64, 122]]);
+    poly('#a8463c', [[96, 40], [128, 122], [64, 122]]); poly('#a8463c', [[64, 170], [40, 236], [64, 220]]); poly('#a8463c', [[128, 170], [152, 236], [128, 220]]);
+    disc('#2c5466', 96, 146, 17); disc('#a9c8e2', 96, 146, 12);
+    poly('#f5b82e', [[74, 222], [96, 292], [118, 222]]); poly('#fbe7b0', [[86, 222], [96, 258], [106, 222]]);
+    g.strokeStyle = '#f2ede3'; g.lineWidth = 3; g.beginPath(); g.moveTo(182, 70); g.lineTo(182, 230); g.moveTo(170, 70); g.lineTo(194, 70); g.moveTo(170, 230); g.lineTo(194, 230); g.stroke();
+    g.fillStyle = '#f2ede3'; g.font = 'bold 30px sans-serif'; g.textAlign = 'center'; g.fillText('2 cm', 182, 268);
+  });
+  cell(ATLAS.poster(1), (w, h) => {
+    fill('#ecd9b4', -2, -2, w + 4, h + 4);
+    disc('#d9604f', w * 0.62, 90, 42);
+    for (const [col, y, pk] of [['#9fb3ba', 150, 100], ['#5f7f87', 190, 130], ['#2c5466', 236, 190]]) poly(col, [[-2, h], [-2, y + 40], [w * 0.3, pk], [w * 0.52, y + 14], [w * 0.75, pk + 24], [w + 2, y + 30], [w + 2, h]]);
+    poly('#f2ede3', [[w * 0.3, 100], [w * 0.38, 124], [w * 0.3, 118], [w * 0.23, 125]]);
+    fill('#2c5466', 0, h - 38, w, 40); g.fillStyle = '#ecd9b4'; g.font = 'bold 24px sans-serif'; g.textAlign = 'center'; g.fillText('GIPFEL', w / 2, h - 12);
+  });
+  cell(ATLAS.poster(2), (w, h) => {
+    fill('#f7f3e8', -2, -2, w + 4, h + 4);
+    g.lineCap = 'round'; g.lineWidth = 6;
+    const line = (c, pts) => { g.strokeStyle = c; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x + r() * 3, y + r() * 3) : g.moveTo(x, y)); g.stroke(); };
+    line('#5c8450', [[8, 268], [60, 262], [120, 270], [228, 262]]);
+    line('#a8463c', [[34, 265], [34, 180], [90, 126], [146, 180], [146, 265]]); line('#a8463c', [[34, 180], [146, 180]]);
+    line('#2f5d73', [[74, 265], [74, 222], [102, 222], [102, 265]]); line('#2f5d73', [[52, 194], [76, 194], [76, 210], [52, 210], [52, 194]]);
+    g.strokeStyle = '#d49a35'; g.beginPath(); g.arc(184, 62, 24, 0, 7); g.stroke();
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; line('#d49a35', [[184 + Math.cos(a) * 34, 62 + Math.sin(a) * 34], [184 + Math.cos(a) * 46, 62 + Math.sin(a) * 46]]); }
+    g.lineWidth = 4; line('#343b4a', [[190, 236], [190, 256], [182, 266]]); line('#343b4a', [[190, 256], [198, 266]]); line('#343b4a', [[178, 244], [202, 244]]); disc('#343b4a', 190, 230, 7);
+  });
+  // Laptop: Bildschirm und Tastatur
+  cell(ATLAS.schirm, (w, h) => {
+    const bg = g.createLinearGradient(0, 0, w, h); bg.addColorStop(0, '#24445c'); bg.addColorStop(1, '#4d7f86');
+    fill(bg, -2, -2, w + 4, h + 4);
+    fill('#eef2ee', 26, 22, 150, 118); fill('#d9604f', 26, 22, 150, 14);
+    for (let y = 46; y < 130; y += 11) fill('#8aa0a8', 36, y, 50 + r() * 80, 4);
+    fill('#f5b82e', 190, 40, 56, 56); fill('#5c8450', 190, 106, 56, 34); fill('rgba(0,0,0,.35)', 0, h - 18, w, 20);
+    for (let i = 0; i < 6; i++) fill('#cfe0e4', 78 + i * 19, h - 14, 12, 10);
+  });
+  cell(ATLAS.tasten, (w, h) => {
+    fill('#7c8087', -2, -2, w + 4, h + 4);
+    fill('#5a5e65', 8, 8, w - 16, 108);
+    for (let j = 0; j < 5; j++) for (let i = 0; i < 13; i++) if (j < 4 || i < 3 || i > 8) { fill('#26282d', 12 + i * 19, 12 + j * 21, 16, 17); fill('#c8ccd2', 17 + i * 19, 17 + j * 21, 5, 5); }
+    fill('#26282d', 12 + 3 * 19, 96, 6 * 19 - 3, 17);
+    fill('#8d9198', w / 2 - 40, 124, 80, 46);
+  });
+  cell(ATLAS.tuer, (w, h) => {
+    fill('#ece6da', -2, -2, w + 4, h + 4);
+    for (let i = 0; i < 5; i++) {   // Profil der Füllung
+      g.strokeStyle = i % 2 ? 'rgba(255,255,255,.7)' : 'rgba(110,90,60,.2)'; g.lineWidth = 4;
+      g.strokeRect(10 + i * 4, 10 + i * 4, w - 20 - i * 8, h - 20 - i * 8);
+    }
+  });
+  LETTERS.forEach(([ch, bg], i) => cell(ATLAS.klotz(i), (w, h) => {
+    fill(bg, -2, -2, w + 4, h + 4);
+    g.strokeStyle = '#f6efd8'; g.lineWidth = 6; g.strokeRect(8, 8, w - 16, h - 16);
+    g.fillStyle = '#f6efd8'; g.font = 'bold 62px Rubik, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ch, w / 2, h / 2 + 4);
+  }));
+}
+const DEKO_ATLAS = gfxTimed(() => { const t = canvasTex(1024, 1024, drawAtlas); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; });
+// vorhandene UVs (0..1) in ein Atlasfeld legen
+function atlasUV(geo, [x, y, w, h]) {
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (x + uv.getX(i) * w) / 1024, 1 - (y + (1 - uv.getY(i)) * h) / 1024);
+  return geo;
+}
+// UVs eines (gefasten) Quaders je Seite neu projizieren, ohne Spiegelschrift
+function boxUV(geo, w, h, d) {
+  const p = geo.attributes.position, n = geo.attributes.normal, uv = geo.attributes.uv, a = new THREE.Vector3();
+  for (let i = 0; i < p.count; i += 3) {
+    a.set(0, 0, 0); for (let j = 0; j < 3; j++) { a.x += n.getX(i + j); a.y += n.getY(i + j); a.z += n.getZ(i + j); }
+    const ax = Math.abs(a.x), ay = Math.abs(a.y), az = Math.abs(a.z);
+    for (let j = i; j < i + 3; j++) {
+      const x = p.getX(j) / w, y = p.getY(j) / h, z = p.getZ(j) / d;
+      if (ax >= ay && ax >= az) uv.setXY(j, (a.x > 0 ? -z : z) + 0.5, y + 0.5);
+      else if (ay >= az) uv.setXY(j, x + 0.5, (a.y > 0 ? -z : z) + 0.5);
+      else uv.setXY(j, (a.z > 0 ? x : -x) + 0.5, y + 0.5);
+    }
+  }
+  return geo;
+}
+
 const MATK = {
   matt: M(0xffffff, { vertexColors: true, roughness: 0.8 }),
-  holz: M(0xffffff, { vertexColors: true, roughness: 0.55 }),
-  stoff: M(0xffffff, { vertexColors: true, roughness: 1 }),
+  holz: detailMat(M(0xffffff, { vertexColors: true, roughness: 0.55 }), 'holz'),
+  stoff: detailMat(M(0xffffff, { vertexColors: true, roughness: 1 }), 'stoff'),
   metall: M(0xffffff, { vertexColors: true, roughness: 0.35, metalness: 0.85 }),
+  leucht: new THREE.MeshBasicMaterial({ vertexColors: true, map: DEKO_ATLAS }),
+  deko: M(0xffffff, { vertexColors: true, map: DEKO_ATLAS, roughness: 0.75 }),   // beleuchtete Atlasflächen
 };
-function getRoomEnv() { return null; }
+
+// Weiche Verdeckung: Kastenverlauf als Alpha, Stärke über die Vertexfarbe (rgba)
+const aoTex = gfxTimed(() => {
+  const t = canvasTex(64, 64, g => {
+    const d = g.createImageData(64, 64), f = v => THREE.MathUtils.smoothstep(1 - Math.abs((v + 0.5) / 32 - 1), 0, 0.55);
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) d.data.set([255, 255, 255, 255 * f(x) * f(y)], (y * 64 + x) * 4);
+    g.putImageData(d, 0, 0);
+  });
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  return t;
+});
+const aoOpt = { vertexColors: true, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide };
+const aoMat = new THREE.MeshBasicMaterial({ ...aoOpt, map: aoTex }), aoEdgeMat = new THREE.MeshBasicMaterial(aoOpt);
+function rgbaAttr(geo, alpha) {   // Schwarz mit Alpha je Vertex
+  const n = geo.attributes.position.count, a = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) a[i * 4 + 3] = typeof alpha === 'number' ? alpha : alpha[i];
+  geo.setAttribute('color', new THREE.BufferAttribute(a, 4));
+  return geo;
+}
+// Verdeckung an allen Kanten des Zimmers: 25 cm breite Streifen, 0,3 mm über der Fläche
+function aoShell(W, D, H, k = 0.3) {
+  const pos = [], alpha = [], V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const lo = V(-W / 2, 0, -D / 2), size = V(W, H, D), steps = [[0, k], [0.08, k * 0.35], [0.25, 0]];
+  for (const n of ['x', 'y', 'z']) for (const sn of [0, 1]) for (const a of ['x', 'y', 'z']) for (const sa of [0, 1]) {
+    if (a === n) continue;
+    const l = ['x', 'y', 'z'].find(q => q !== n && q !== a);   // Streifen läuft entlang l, wächst entlang a
+    const P = (off, t) => { const p = V(0, 0, 0); p[n] = lo[n] + sn * size[n] + (sn ? -0.0003 : 0.0003); p[a] = lo[a] + sa * size[a] + (sa ? -off : off); p[l] = lo[l] + t * size[l]; return p; };
+    for (let i = 0; i < 2; i++) {
+      const [o0, a0] = steps[i], [o1, a1] = steps[i + 1];
+      for (const [o, al, t] of [[o0, a0, 0], [o1, a1, 0], [o1, a1, 1], [o0, a0, 0], [o1, a1, 1], [o0, a0, 1]]) { pos.push(...P(o, t).toArray()); alpha.push(al); }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  const m = new THREE.Mesh(rgbaAttr(g, alpha), aoEdgeMat);
+  m.userData.noDepth = true;
+  return m;
+}
+
+// Umgebungs-Map aus den Zimmerfarben (einmal erzeugt), in Stufe Schnell keine
+let roomEnv = null;
+function makeRoomEnv() {
+  const sc = new THREE.Scene(), pm = new THREE.PMREMGenerator(renderer);
+  const plane = (col, w, h, x, y, z, rx = 0, ry = 0) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: col }));
+    m.position.set(x, y, z); m.rotation.set(rx, ry, 0); sc.add(m);
+    return m;
+  };
+  plane(0xe4d9c6, 8, 5, 0, 0, -4); plane(0xe4d9c6, 8, 5, 0, 0, 4, 0, Math.PI);
+  plane(0xe4d9c6, 8, 5, -4, 0, 0, 0, Math.PI / 2); plane(0xe4d9c6, 8, 5, 4, 0, 0, 0, -Math.PI / 2);
+  plane(0xf5f0e6, 8, 8, 0, 2.5, 0, Math.PI / 2); plane(0xa07650, 8, 8, 0, -2.5, 0, -Math.PI / 2);
+  plane(new THREE.Color(5, 4.4, 3.6), 2.4, 2, 1.8, 0.4, -3.99);
+  const tex = pm.fromScene(sc, 0.04).texture;
+  pm.dispose();
+  sc.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+  return tex;
+}
+function getRoomEnv() { return GFX.level === 'schnell' ? null : (roomEnv ||= gfxTimed(makeRoomEnv)); }
 const softDot = (() => {
   const t = canvasTex(64, 64, g => {
     const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(0.35, 'rgba(255,255,255,.75)'); r.addColorStop(1, 'rgba(255,255,255,0)');
