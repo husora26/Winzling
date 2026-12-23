@@ -222,7 +222,7 @@ body {
     repeating-linear-gradient(90deg, rgba(251,243,220,.06) 0 1px, transparent 1px 24px),
     #24443f; }
 #menu::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 90% at 65% 55%, transparent 55%, rgba(15,13,11,.38)); }
-#menu[data-screen="avatar"]::before { width: 100%; box-shadow: none; background: linear-gradient(90deg, rgba(15,13,11,.6), rgba(15,13,11,.3)); }
+#menu[data-screen="avatar"]::before { width: 100%; box-shadow: none; background: radial-gradient(70% 80% at 27% 48%, rgba(15,13,11,.1), rgba(15,13,11,.55)); }
 #menu .mat {
   position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: min(420px, 100%); pointer-events: auto; overflow-x: hidden; overflow-y: auto; touch-action: pan-y;
   padding: max(24px, env(safe-area-inset-top, 0px)) 24px max(24px, env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left, 0px));
@@ -372,7 +372,7 @@ body {
   #menu::before { width: 100%; box-shadow: none; background:
     repeating-linear-gradient(0deg, rgba(251,243,220,.06) 0 1px, transparent 1px 24px), repeating-linear-gradient(90deg, rgba(251,243,220,.06) 0 1px, transparent 1px 24px), rgba(36,68,63,.93); }
   #menu .mat { width: 100%; padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
-  #menu[data-screen="avatar"]::before { background: rgba(15,13,11,.5); }
+  #menu[data-screen="avatar"]::before { background: none; }
   .worlds { grid-template-columns: 1fr; }
   .tabs { flex-wrap: nowrap; }
   #scr-avatar:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 38vh minmax(0, 1fr); height: 100%; min-height: 0; }
@@ -1605,7 +1605,7 @@ function buildShell(solid, deco, W, D, H, o) {
 // o.mood = 'abend' (Demo-Zimmer): tiefe, warme Sonne durchs Fenster und Papierleuchte; sonst unverändert.
 function buildLights(deco, W, D, H, o = {}) {
   const abend = o.mood === 'abend';
-  const hemi = abend ? new THREE.HemisphereLight(0xfbf2e8, 0xbda893, 0.6) : new THREE.HemisphereLight(0xfff1dc, 0x4a3a2c, 0.9);
+  const hemi = abend ? new THREE.HemisphereLight(0xfbf2e8, 0xbda893, 0.85) : new THREE.HemisphereLight(0xfff1dc, 0x4a3a2c, 0.9);
   deco.add(hemi);
   const sun = new THREE.DirectionalLight(abend ? 0xffd4a8 : 0xfff0d6, abend ? 4.6 : 2.6);
   if (abend) {
@@ -3217,7 +3217,7 @@ function updateView(dt) {
   }
   const lowered = gl || mantle.on;
   gun.visible = state.view === 'fp';
-  gun.position.x = 0.0042 + Math.cos(state.bob * 0.5) * 0.00015;
+  gun.position.x = 0.0042 * Math.min(1, 0.55 + 0.45 * playCam.aspect) + Math.cos(state.bob * 0.5) * 0.00015;
   gun.position.y += ((lowered ? -0.0075 : -0.0037 + Math.abs(Math.sin(state.bob * 0.5)) * 0.00012) - gun.position.y) * Math.min(1, dt * 12);
   gun.position.z += (GUN_Z - gun.position.z) * Math.min(1, dt * 18);
   updateHands(dt);
@@ -5123,7 +5123,7 @@ function applyWorldLook() {
   scene.environmentIntensity = level === 'kino' ? (demo ? 0.6 : 0.3) : 0.42;
   scene.fog = demo ? haze : null;
   const hemi = demo && w.sun?.userData.hemi;
-  if (hemi) hemi.intensity = level === 'schnell' ? 1.35 : 0.6;
+  if (hemi) hemi.intensity = level === 'schnell' ? 1.6 : 0.85;
   // Fotos behalten envMapIntensity 0 (das gilt nur mit eigener envMap)
   for (const m of w?.photoMats || []) if (m.envMap !== env) { m.envMap = env; m.envMapIntensity = 0; m.needsUpdate = true; }
   const q = level === 'schnell' ? 0 : 1;
@@ -5290,7 +5290,7 @@ function gfxWatch(rawDt) {
 const edCoverMQ = matchMedia('(max-width: 700px) and (orientation: portrait)');
 function renderFrame(dt) {
   // Handy hochkant: der Editor deckt das Bild fast ganz ab, die Zimmerszene dahinter wird nicht gezeichnet
-  if (state.mode === 'menu' && ui.screen === 'avatar' && edCoverMQ.matches) { renderer.setRenderTarget(null); renderer.clear(); return; }
+  if (state.mode === 'menu' && ui.screen === 'avatar' && edCoverMQ.matches) { renderer.setRenderTarget(null); renderer.setClearColor(0x2f5a53); renderer.clear(); return; }
   const kinoMode = GFX.level === 'kino' && GFX.comp && (state.mode === 'play' || state.mode === 'paused' || state.mode === 'dead' || state.mode === 'won');
   if (!kinoMode) { renderer.render(scene, activeCam); return; }
   GFX.rp.camera = activeCam; if (GFX.gtao) GFX.gtao.camera = activeCam; GFX.bokeh.camera = activeCam;
