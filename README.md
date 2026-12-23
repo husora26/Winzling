@@ -54,7 +54,9 @@ Den Fortschritt speichert der Browser (localStorage). Auf der Weltkarte „Demo-
 
 ### Grafik
 
-Im Menü und im Pausenmenü: **Schnell** (einfache Schatten, Pixelverhältnis 1), **Schön** (Standard am Rechner) und **Kino** (Umgebungsverdeckung, leichtes Bloom, Tiefenunschärfe, Vignette, Reflexionen, Staub im Licht, Detailtextur). Fällt die Bildrate drei Sekunden unter 25 fps, schaltet das Spiel eine Stufe zurück. Die Auswahl wird gemerkt.
+Spätnachmittag im Makro: Im Demo-Zimmer fällt die Sonne nur durchs Fenster, aus 2 cm Höhe sieht man Teppichschlingen, Holzporen und Stoffgewebe (Details in `docs/SPEC-grafik.md`). Im Menü und im Pausenmenü gibt es drei Stufen: **Schnell** (Standard am Handy: einfaches Detail, keine Spiegelungen), **Schön** (Standard am Rechner: Reliefdetail, Spiegelungen, echte Teppichschlingen um dich herum, Lichtschacht, Staub im Licht) und **Kino** (zusätzlich Umgebungsverdeckung, Bloom, Tiefenunschärfe, Vignette). Fällt die Bildrate drei Sekunden unter 25 fps, schaltet das Spiel eine Stufe zurück. Die Auswahl wird gemerkt.
+
+Fotos im Foto-Raum bekommen weder Detailmuster noch Dunst oder Spiegelung. Sichtbare Möbel und Kollisionskörper sind getrennt: Das Aussehen darf sich ändern, ohne dass sich Wege ändern. `__gfx.ms` in der Konsole zeigt die Startzeit der Texturen.
 
 ## Größenverhältnisse
 
