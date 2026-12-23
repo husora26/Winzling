@@ -459,6 +459,12 @@ body {
 #goal-list li.sub { padding-left: 12px; font-size: 12px; }
 #t-toy { right: calc(202px + env(safe-area-inset-right, 0px)); bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
 
+/* Schmale Fenster am Rechner: Werkzeuge über die Leisten unten setzen */
+@media (pointer: fine) and (max-width: 720px) {
+  #tools { bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
+  #toy-prompt { bottom: calc(158px + env(safe-area-inset-bottom, 0px)); }
+}
+
 /* Touch-Steuerung */
 #touch { position: fixed; inset: 0; pointer-events: none; }
 #touch[hidden] { display: none !important; }
