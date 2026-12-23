@@ -441,10 +441,7 @@ body {
     linear-gradient(80deg, transparent 0 77%, rgba(60,45,25,0.85) 77.1% 77.8%, transparent 78% 100%),
     linear-gradient(180deg, rgba(245,184,46,0.28), transparent); }
 #glider-ribs.show { opacity: 1; }
-#t-hook { right: calc(118px + env(safe-area-inset-right, 0px)); bottom: calc(168px + env(safe-area-inset-bottom, 0px)); }
-#t-glide { right: calc(118px + env(safe-area-inset-right, 0px)); bottom: calc(250px + env(safe-area-inset-bottom, 0px)); }
 #t-view { left: calc(50% + 34px); top: calc(10px + env(safe-area-inset-top, 0px)); width: 44px; height: 44px; font-size: 10px; }
-#t-hook.off, #t-glide.off { opacity: 0.3; }
 
 /* Spielsachen: Funkenstaub, Hinweis, Feder, Boss */
 #staub-line { margin-top: 2px; font-size: 12px; transition: color 0.2s; }
@@ -457,7 +454,6 @@ body {
 #boss-bar { left: 50%; transform: translateX(-50%); top: 12px; width: min(320px, 56vw); text-align: center; }
 #boss-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #c0473d, var(--eraser)); transition: width 0.15s; }
 #goal-list li.sub { padding-left: 12px; font-size: 12px; }
-#t-toy { right: calc(202px + env(safe-area-inset-right, 0px)); bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
 
 /* Schmale Fenster am Rechner: Werkzeuge über die Leisten unten setzen */
 @media (pointer: fine) and (max-width: 720px) {
@@ -465,29 +461,68 @@ body {
   #toy-prompt { bottom: calc(158px + env(safe-area-inset-bottom, 0px)); }
 }
 
-/* Touch-Steuerung */
-#touch { position: fixed; inset: 0; pointer-events: none; }
+/* Touch-Steuerung: Knöpfe als Papierscheiben; Tuscherand außen und Papierring innen lesen sich auf Hell und Dunkel */
+:root { --tb: 1; }
+#touch { position: fixed; inset: 0; pointer-events: none; --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); }
 #touch[hidden] { display: none !important; }
+/* Linkshänder: alles spiegeln, Symbole zurück */
+#touch.lefty { transform: scaleX(-1); --sr: env(safe-area-inset-left, 0px); }
+#touch.lefty .tbtn svg { transform: scaleX(-1); }
 .tbtn {
-  position: absolute; pointer-events: auto; width: 74px; height: 74px; border-radius: 50%;
-  background: var(--glass); border: 2px solid var(--glass-line); color: var(--paper);
-  font-family: var(--font-display); font-size: 12px; display: grid; place-items: center;
-  border-color: rgba(251, 243, 220, 0.35); touch-action: manipulation;
+  position: absolute; pointer-events: auto; width: 44px; height: 44px; padding: 0; border-radius: 50%;
+  background: rgba(251, 243, 220, 0.88); color: var(--ink); border: 2px solid var(--ink);
+  box-shadow: inset 0 0 0 2px rgba(255, 250, 240, 0.9), 0 0 0 1.5px rgba(251, 243, 220, 0.75), var(--sh-lie);
+  display: grid; place-items: center; touch-action: none; -webkit-tap-highlight-color: transparent;
 }
-.tbtn:active { background: var(--pencil); color: var(--ink); }
-#t-fire { right: calc(24px + env(safe-area-inset-right, 0px)); bottom: calc(110px + env(safe-area-inset-bottom, 0px)); width: 88px; height: 88px; background: rgba(232,106,106,0.55); }
-#t-jump { right: calc(122px + env(safe-area-inset-right, 0px)); bottom: calc(40px + env(safe-area-inset-bottom, 0px)); }
-#t-reload { right: calc(24px + env(safe-area-inset-right, 0px)); bottom: calc(24px + env(safe-area-inset-bottom, 0px)); width: 60px; height: 60px; font-size: 10px; }
-#t-pause { left: 50%; transform: translateX(-50%); top: calc(10px + env(safe-area-inset-top, 0px)); width: 44px; height: 44px; font-size: 16px; }
-#t-stick { position: absolute; width: 110px; height: 110px; border-radius: 50%; border: 2px solid var(--glass-line); background: rgba(24,20,16,0.3); display: none; }
-#t-knob { position: absolute; width: 46px; height: 46px; border-radius: 50%; background: var(--pencil); left: 32px; top: 32px; opacity: 0.85; }
+.tbtn svg { width: 54%; height: 54%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.tbtn:active, .tbtn.down { background: var(--pencil); }
+/* Aktionsknöpfe: rechts/unten/Durchmesser in px, mal Knopfgröße */
+.tbtn.act { right: calc(var(--x) * var(--tb) * 1px + var(--sr)); bottom: calc(var(--y) * var(--tb) * 1px + var(--sb)); width: max(44px, calc(var(--d) * var(--tb) * 1px)); height: max(44px, calc(var(--d) * var(--tb) * 1px)); }
+#t-fire { --x: 20; --y: 150; --d: 92; background: rgba(232, 106, 106, 0.9); }
+#t-jump { --x: 122; --y: 96; --d: 76; }
+#t-reload { --x: 124; --y: 184; --d: 52; }
+#t-weapon { --x: 28; --y: 252; --d: 60; }
+#t-hook { --x: 190; --y: 184; --d: 64; }
+#t-toy { --x: 204; --y: 104; --d: 64; background: rgba(95, 201, 168, 0.92); }
+#t-fire:active, #t-fire.down, #t-toy:active, #t-toy.down { background: var(--pencil); }
+/* Sprungknopf zeigt in der Luft Schirm oder Gleiter; Wecken wird zu Absteigen */
+#t-jump svg:not(.i-jump), #t-jump[data-mode="umb"] .i-jump, #t-jump[data-mode="glide"] .i-jump, #t-toy svg:not(.i-wake) { display: none; }
+#t-jump[data-mode="umb"] .i-umb, #t-jump[data-mode="glide"] .i-glide, #t-toy[data-mode="off"] .i-off { display: block; }
+#t-toy[data-mode="off"] .i-wake { display: none; }
+@media (max-width: 360px) {
+  #t-fire { --x: 12; --y: 140; --d: 78; }
+  #t-jump { --x: 98; --y: 92; --d: 64; }
+  #t-reload { --x: 100; --y: 164; --d: 46; }
+  #t-weapon { --x: 16; --y: 228; --d: 52; }
+  #t-hook { --x: 152; --y: 168; --d: 54; }
+  #t-toy { --x: 170; --y: 96; --d: 54; }
+}
+@media (max-height: 500px) {
+  #t-fire { --x: 28; --y: 64; --d: 84; }
+  #t-jump { --x: 124; --y: 20; --d: 72; }
+  #t-reload { --x: 126; --y: 104; --d: 48; }
+  #t-weapon { --x: 36; --y: 160; --d: 56; }
+  #t-hook { --x: 208; --y: 40; --d: 60; }
+  #t-toy { --x: 208; --y: 112; --d: 60; }
+}
+@media (min-width: 768px) and (min-height: 600px) {
+  #t-fire { --x: 40; --y: 180; --d: 104; }
+  #t-jump { --x: 156; --y: 120; --d: 88; }
+  #t-reload { --x: 160; --y: 222; --d: 60; }
+  #t-weapon { --x: 52; --y: 298; --d: 68; }
+  #t-hook { --x: 232; --y: 222; --d: 72; }
+  #t-toy { --x: 256; --y: 128; --d: 72; }
+}
+#t-pause { left: 50%; transform: translateX(-50%); top: calc(10px + env(safe-area-inset-top, 0px)); }
+#t-stick { position: absolute; width: 104px; height: 104px; border-radius: 50%; border: 2px solid rgba(251, 243, 220, 0.75); background: rgba(24, 20, 16, 0.28); box-shadow: 0 0 0 1.5px rgba(29, 26, 23, 0.6); display: none; }
+#t-stick.run { border: 3px solid var(--pencil); }
+#t-knob { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: var(--pencil); border: 2px solid var(--ink); opacity: 0.9; }
 .touch-only { display: none; }
 @media (max-width: 640px) {
   .note { padding: 22px 18px 18px; }
   .controls-list { font-size: 13px; }
   #hud-tl { max-width: calc(50vw - 40px); }
   #hud-bl { width: 44vw; }
-  #t-toy { bottom: calc(114px + env(safe-area-inset-bottom, 0px)); }
   .hud-box { padding: 6px 9px; }
   .hud-big { font-size: 18px; }
   #wave-line { font-size: 13px; }
@@ -500,16 +535,22 @@ body {
   #foto .btn, #foto .btn.small { min-height: 44px; }
   .kb-only { display: none !important; }
   .touch-only { display: grid; }
-  #t-reload { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
-  #t-jump { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); right: calc(100px + env(safe-area-inset-right, 0px)); }
-  #t-fire { bottom: calc(168px + env(safe-area-inset-bottom, 0px)); }
   #tools { bottom: auto; top: calc(62px + env(safe-area-inset-top, 0px)); }
   .tool { min-width: 52px; padding: 4px 6px; font-size: 10px; }
   #t-view { left: calc(50% - 22px); top: calc(58px + env(safe-area-inset-top, 0px)); }
   #tools { display: none; }
   #toast { top: max(22%, calc(112px + env(safe-area-inset-top, 0px))); }
   #boss-bar { left: auto; right: calc(12px + env(safe-area-inset-right, 0px)); transform: none; top: calc(84px + env(safe-area-inset-top, 0px)); width: min(160px, 42vw); }
-  #toy-prompt { left: max(12px, env(safe-area-inset-left, 0px)); transform: none; bottom: calc(190px + env(safe-area-inset-bottom, 0px)); white-space: normal; max-width: min(180px, calc(100vw - 240px)); font-size: 12px; }
+  #toy-prompt { left: max(12px, env(safe-area-inset-left, 0px)); transform: none; bottom: calc(256px * var(--tb) + env(safe-area-inset-bottom, 0px)); white-space: normal; max-width: min(180px, calc(100vw - 96px * var(--tb) - 24px)); font-size: 12px; }
+  .lefty #toy-prompt { left: auto; right: max(12px, env(safe-area-inset-right, 0px)); }
+}
+/* Hochkant: Lebenskraft-Zettel flach halten, die unteren Knöpfe sitzen dicht darüber */
+@media (pointer: coarse) and (max-width: 500px) and (min-height: 501px) {
+  #toy-energy-name { display: none; }
+  #toy-energy { margin-top: 3px; padding-top: 1px; }
+}
+@media (pointer: coarse) and (max-width: 360px) {
+  #toy-prompt { bottom: calc(232px * var(--tb) + env(safe-area-inset-bottom, 0px)); }
 }
 @media (max-width: 360px) {
   .pause-grid .btn { font-size: var(--fs-s); padding: 8px 4px; }
@@ -527,8 +568,12 @@ body {
   #toast { left: auto; right: calc(130px + env(safe-area-inset-right, 0px)); top: calc(10px + env(safe-area-inset-top, 0px)); transform: none; width: min(270px, 34vw); font-size: 15px; }
   #toast::before { display: none; }
   #toast small { font-size: 11px; margin-top: 2px; }
-  #t-glide { right: calc(202px + env(safe-area-inset-right, 0px)); bottom: calc(168px + env(safe-area-inset-bottom, 0px)); }
   #toy-prompt { bottom: calc(112px + env(safe-area-inset-bottom, 0px)); max-width: 36vw; }
+  /* Querformat: Lebenskraft und Munitionszettel zwischen die Daumen */
+  #hud-bl { width: min(200px, 30vw); }
+  #hud-br { right: calc(290px * var(--tb) + env(safe-area-inset-right, 0px)); bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+  .lefty #hud-bl { left: calc(290px * var(--tb) + env(safe-area-inset-left, 0px)); bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+  .lefty #hud-br { right: max(12px, env(safe-area-inset-right, 0px)); }
   #boss-bar { width: min(190px, calc(50vw - 150px)); right: auto; left: calc(50% + 34px); transform: none; top: calc(10px + env(safe-area-inset-top, 0px)); }
   #toast { top: calc(66px + env(safe-area-inset-top, 0px)); }
 }
@@ -573,14 +618,14 @@ body {
 
 <div id="touch" hidden>
   <div id="t-stick"><div id="t-knob"></div></div>
-  <button class="tbtn" id="t-fire" type="button">Feuer</button>
-  <button class="tbtn" id="t-jump" type="button">Sprung</button>
-  <button class="tbtn" id="t-reload" type="button">Laden</button>
-  <button class="tbtn off" id="t-hook" type="button">Haken</button>
-  <button class="tbtn off" id="t-glide" type="button">Gleiter</button>
-  <button class="tbtn" id="t-toy" type="button" hidden>Wecken</button>
-  <button class="tbtn" id="t-view" type="button">Sicht</button>
-  <button class="tbtn" id="t-pause" type="button" aria-label="Pause">II</button>
+  <button class="tbtn act" id="t-fire" type="button" aria-label="Feuer"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+  <button class="tbtn act" id="t-jump" type="button" aria-label="Sprung" data-mode="jump"><svg class="i-jump" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17V4M6 10l6-6 6 6M5 21h14"/></svg><svg class="i-umb" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 18 0zM12 12v7a2 2 0 0 0 4 0"/></svg><svg class="i-glide" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l18-7-6 17-3-7zM12 14l9-10"/></svg></button>
+  <button class="tbtn act" id="t-reload" type="button" aria-label="Laden" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 3v5h-5"/></svg></button>
+  <button class="tbtn act" id="t-weapon" type="button" aria-label="Waffe wechseln" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg></button>
+  <button class="tbtn act" id="t-hook" type="button" aria-label="Haken" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V4C7 4 5 7 5 12l3-2.5M12 4c5 0 7 3 7 8l-3-2.5M9.5 21h5"/></svg></button>
+  <button class="tbtn act" id="t-toy" type="button" aria-label="Wecken" hidden><svg class="i-wake" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="8" r="4.5"/><circle cx="16.5" cy="8" r="4.5"/><path d="M12 8v13M12 17h4M12 21h3"/></svg><svg class="i-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11M7 10l5 5 5-5M4 20h16"/></svg></button>
+  <button class="tbtn" id="t-view" type="button" aria-label="Sicht"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/></svg></button>
+  <button class="tbtn" id="t-pause" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg></button>
 </div>
 
 <div class="overlay" id="menu" data-screen="start">
@@ -713,6 +758,15 @@ body {
                 <div class="ruler"><input type="range" id="set-touch" min="0.5" max="2" step="0.1" value="1"><output id="set-touch-out" for="set-touch">1,0×</output></div>
               </div>
               <label class="toggle"><input type="checkbox" id="set-invert"> Y-Achse umkehren</label>
+              <div class="touch-only">
+                <label class="toggle"><input type="checkbox" id="set-aim"> Zielhilfe</label>
+                <label class="toggle"><input type="checkbox" id="set-auto"> Auto-Feuer (schießt, wenn du zielst)</label>
+                <label class="toggle"><input type="checkbox" id="set-lefty"> Linkshänder (Knöpfe links)</label>
+                <div class="field">
+                  <label class="lbl" for="set-btn">Knopfgröße</label>
+                  <div class="ruler"><input type="range" id="set-btn" min="0.85" max="1.3" step="0.05" value="1"><output id="set-btn-out" for="set-btn">1,0×</output></div>
+                </div>
+              </div>
               <div class="field">
                 <span class="lbl" id="lbl-view">Ansicht</span>
                 <div class="seg" role="group" aria-labelledby="lbl-view">
@@ -748,15 +802,15 @@ body {
             <kbd>Esc</kbd><span>Pause</span>
           </div>
           <div class="controls-list touch-only">
-            <kbd>Links wischen</kbd><span>Laufen, ganz außen rennen</span>
-            <kbd>Rechts wischen</kbd><span>Umsehen</span>
-            <kbd>Feuer</kbd><span>Schießen</span>
-            <kbd>Sprung</kbd><span>Springen, an Kanten hochziehen, am Seil loslassen. In der Luft halten: Schirm</span>
-            <kbd>Haken</kbd><span>Enterhaken (nach dem 1. Kapitel)</span>
-            <kbd>Gleiter</kbd><span>Gleiter auf- und zuklappen (nach dem 2. Kapitel)</span>
-            <kbd>Wecken</kbd><span>Knopf erscheint neben einem Spielzeug: wecken, aufsteigen, später „Absteigen“</span>
+            <kbd>Links ziehen</kbd><span>Laufen. Ganz außen halten: Rennen (der Ring wird gelb)</span>
+            <kbd>Rechts wischen</kbd><span>Umsehen, schnelles Wischen dreht weiter</span>
+            <kbd>Feuer</kbd><span>Schießen. Finger dabei ziehen: weiter umsehen. Mit Auto-Feuer reicht zielen</span>
+            <kbd>Sprung</kbd><span>Kurz tippen: kleiner Sprung, halten: hoher Sprung. An Kanten hochziehen, am Seil loslassen</span>
+            <kbd>Sprung in der Luft</kbd><span>Löwenzahnschirm (halten). Mit Gleiter (nach dem 2. Kapitel): tippen klappt ihn auf und zu</span>
+            <kbd>Haken</kbd><span>Enterhaken (Knopf erscheint nach dem 1. Kapitel)</span>
+            <kbd>Wecken</kbd><span>Knopf erscheint neben einem Spielzeug: wecken, aufsteigen, später absteigen</span>
             <kbd>Sicht</kbd><span>Ego- oder Außenansicht</span>
-            <kbd>Laden</kbd><span>Nachladen</span>
+            <kbd>Laden</kbd><span>Nachladen (nur wenn das Magazin angebrochen ist)</span>
             <kbd>II</kbd><span>Pause</span>
           </div>
         </div>
@@ -972,7 +1026,7 @@ const P = {
   eye: 0.0175,
   walk: 0.075,     // m/s, etwa 3,7 Körperlängen pro Sekunde
   sprint: 0.16,
-  jump: 0.85,      // m/s Absprung, reicht für ~3,7 cm Sprunghöhe
+  jump: 1.13,      // m/s Absprung, gehalten ~6,5 cm Sprunghöhe (getippt weniger)
   gravity: 9.81,
   terminal: 1.4,   // Luftwiderstand: kleine Körper fallen langsam
   glideTerminal: 0.11,
@@ -2434,7 +2488,7 @@ function addImpact(at, color) {
 
 // ---------------- Ton ----------------
 // Einstellungen (winzling.settings): Lautstärke, Empfindlichkeit, Y-Achse. Alle Klänge laufen über einen Master-Gain.
-const SETTINGS_DEFAULT = { v: 1, volume: 80, muted: false, sens: 1, touch: 1, invertY: false };
+const SETTINGS_DEFAULT = { v: 1, volume: 80, muted: false, sens: 1, touch: 1, invertY: false, aimAssist: true, autoFire: true, btnScale: 1, lefty: false };
 const settings = { ...SETTINGS_DEFAULT };
 let actx = null, masterGain = null;
 const masterLevel = () => (settings.muted ? 0 : Math.pow(settings.volume / 100, 2));
@@ -2621,7 +2675,7 @@ function setMode(m) {
   if (m === 'menu' || m === 'calib' || m === 'foto') resetMovers();
   $('touch').hidden = !(isTouch && m === 'play');
   if (m === 'foto') { $('foto-title').focus({ preventScroll: true }); }
-  if (m !== 'play') engineStop();
+  if (m !== 'play') { engineStop(); resetTouchInput(); }
   if (m !== 'play' && document.pointerLockElement) document.exitPointerLock();
 }
 
@@ -2746,18 +2800,59 @@ function look(dx, dy, sens = 0.0022, touch = false) {
   state.pitch = THREE.MathUtils.clamp(state.pitch - dy * k * (settings.invertY ? -1 : 1), -1.5, 1.5);
 }
 
-// Touch: links Stick, rechts Umsehen
-const touchState = { stickId: null, stickOrigin: null, move: new THREE.Vector2(), lookId: null, lookLast: null, firing: false, pinch: null };
+// Touch: links Stick, rechts Umsehen; Feuer- und Sprungfinger sehen dabei mit um (btnLook: Finger-ID → Knopf und letzte Stelle)
+const touchState = { stickId: null, stickOrigin: null, move: new THREE.Vector2(), defl: 0, run: false, runT: 0, lookId: null, lookLast: null, btnLook: new Map(), firing: false, pinch: null };
 const stick = $('t-stick'), knob = $('t-knob');
+const stickR = () => (matchMedia('(min-width: 768px) and (min-height: 600px)').matches ? 60 : 52);
+const inStickZone = (x, y) => (settings.lefty ? x > innerWidth * 0.55 : x < innerWidth * 0.45) && y > innerHeight * 0.3;
+const touchAt = (t, e) => ({ x: t.clientX, y: t.clientY, t: e.timeStamp });
+// Umsehen mit Beschleunigung (schnelles Wischen dreht weiter) und Bremse der Zielhilfe
+function touchLook(dx, dy, dtMs) {
+  const v = Math.hypot(dx, dy) / Math.max(8, dtMs);
+  const k = 1.6 * (1 + 0.9 * THREE.MathUtils.clamp((v - 0.4) / 1.6, 0, 1)) * aimAssist.slow;
+  look(dx * k, dy * k, 0.0022, true);
+}
+function dragLook(last, t, e) {
+  touchLook(t.clientX - last.x, t.clientY - last.y, e.timeStamp - last.t);
+  Object.assign(last, touchAt(t, e));
+}
+// Stick: Totzone 12 %, sanfte Kurve, der Ursprung folgt dem Daumen ab 1,25 Radien
+function moveStick(x, y) {
+  const R = stickR(), o = touchState.stickOrigin;
+  let dx = x - o.x, dy = y - o.y, l = Math.hypot(dx, dy);
+  if (l > 1.25 * R) { const k = 1 - 1.25 * R / l; o.x += dx * k; o.y += dy * k; dx = x - o.x; dy = y - o.y; l = 1.25 * R; }
+  const n = Math.min(1, l / R), m = n <= 0.12 ? 0 : Math.pow((n - 0.12) / 0.88, 1.4);
+  touchState.defl = n;
+  touchState.move.set(l ? dx / l * m : 0, l ? dy / l * m : 0);
+  // gespiegeltes #touch (Linkshänder): x-Werte gespiegelt setzen
+  const mir = settings.lefty;
+  stick.style.width = stick.style.height = 2 * R + 'px';
+  stick.style.left = (mir ? innerWidth - o.x : o.x) - R + 'px'; stick.style.top = o.y - R + 'px';
+  const c = l > R ? R / l : 1;
+  knob.style.transform = `translate(${(mir ? -dx : dx) * c}px, ${dy * c}px)`;
+}
+function releaseStick() {
+  touchState.stickId = null; touchState.move.set(0, 0); touchState.defl = 0; touchState.runT = 0; touchState.run = false;
+  stick.style.display = 'none'; stick.classList.remove('run'); knob.style.transform = '';
+}
+// Finger, die ohne touchend verschwunden sind, aufräumen
+function pruneTouches(e) {
+  const live = new Set([...e.touches].map(t => t.identifier));
+  for (const t of e.changedTouches) live.delete(t.identifier);   // neu aufgesetzt: eine gleiche alte ID ist tot
+  if (touchState.stickId !== null && !live.has(touchState.stickId)) releaseStick();
+  if (touchState.lookId !== null && !live.has(touchState.lookId)) { touchState.lookId = null; touchState.pinch = null; }
+  if (touchState.pinch && !live.has(touchState.pinch.b)) touchState.pinch = null;
+  for (const id of [...touchState.btnLook.keys()]) if (!live.has(id)) liftBtn(id);
+}
 canvas.addEventListener('touchstart', e => {
   if (state.mode !== 'play') return;
-  audio();
+  audio(); pruneTouches(e);
   for (const t of e.changedTouches) {
-    if (t.clientX < innerWidth * 0.45 && touchState.stickId === null) {
+    if (touchState.stickId === null && inStickZone(t.clientX, t.clientY)) {
       touchState.stickId = t.identifier; touchState.stickOrigin = { x: t.clientX, y: t.clientY };
-      stick.style.display = 'block'; stick.style.left = (t.clientX - 55) + 'px'; stick.style.top = (t.clientY - 55) + 'px';
+      stick.style.display = 'block'; moveStick(t.clientX, t.clientY);
     } else if (touchState.lookId === null) {
-      touchState.lookId = t.identifier; touchState.lookLast = { x: t.clientX, y: t.clientY };
+      touchState.lookId = t.identifier; touchState.lookLast = touchAt(t, e);
     } else if (!touchState.pinch && state.view === 'tp' && t.identifier !== touchState.stickId) {
       // zweiter Finger rechts: Kneifen zoomt die Verfolgerkamera
       const a = [...e.touches].find(x => x.identifier === touchState.lookId);
@@ -2769,11 +2864,7 @@ canvas.addEventListener('touchstart', e => {
 canvas.addEventListener('touchmove', e => {
   for (const t of e.changedTouches) {
     if (t.identifier === touchState.stickId) {
-      let dx = t.clientX - touchState.stickOrigin.x, dy = t.clientY - touchState.stickOrigin.y;
-      const l = Math.hypot(dx, dy), max = 45;
-      if (l > max) { dx *= max / l; dy *= max / l; }
-      touchState.move.set(dx / max, dy / max);
-      knob.style.left = (32 + dx) + 'px'; knob.style.top = (32 + dy) + 'px';
+      moveStick(t.clientX, t.clientY);
     } else if (touchState.pinch && (t.identifier === touchState.lookId || t.identifier === touchState.pinch.b)) {
       const a = [...e.touches].find(x => x.identifier === touchState.lookId), b = [...e.touches].find(x => x.identifier === touchState.pinch.b);
       if (a && b) {
@@ -2781,22 +2872,21 @@ canvas.addEventListener('touchmove', e => {
         if (touchState.pinch.d > 1 && d > 1) state.camDist = THREE.MathUtils.clamp(state.camDist * touchState.pinch.d / d, 0.03, state.riding ? 0.6 : 0.2);
         touchState.pinch.d = d;
       }
-      if (t.identifier === touchState.lookId) touchState.lookLast = { x: t.clientX, y: t.clientY };
+      if (t.identifier === touchState.lookId) touchState.lookLast = touchAt(t, e);
     } else if (t.identifier === touchState.lookId) {
-      look((t.clientX - touchState.lookLast.x) * 1.6, (t.clientY - touchState.lookLast.y) * 1.6, 0.0022, true);
-      touchState.lookLast = { x: t.clientX, y: t.clientY };
+      dragLook(touchState.lookLast, t, e);
     }
   }
   e.preventDefault();
 }, { passive: false });
 const endTouch = e => {
   for (const t of e.changedTouches) {
-    if (t.identifier === touchState.stickId) { touchState.stickId = null; touchState.move.set(0, 0); stick.style.display = 'none'; knob.style.left = knob.style.top = '32px'; }
+    if (t.identifier === touchState.stickId) releaseStick();
     if (touchState.pinch && (t.identifier === touchState.lookId || t.identifier === touchState.pinch.b)) {
       if (t.identifier === touchState.lookId) touchState.lookId = touchState.pinch.b;   // der andere Finger übernimmt das Umsehen
       touchState.pinch = null;
       const rest = [...e.touches].find(x => x.identifier === touchState.lookId && x !== t);
-      if (rest) touchState.lookLast = { x: rest.clientX, y: rest.clientY }; else touchState.lookId = null;
+      if (rest) touchState.lookLast = touchAt(rest, e); else touchState.lookId = null;
       continue;
     }
     if (t.identifier === touchState.lookId) touchState.lookId = null;
@@ -2805,26 +2895,124 @@ const endTouch = e => {
 canvas.addEventListener('touchend', endTouch);
 canvas.addEventListener('touchcancel', endTouch);
 function resetTouchInput() {
-  touchState.firing = false; touchState.move.set(0, 0);
-  touchState.stickId = touchState.lookId = null; touchState.pinch = null;
+  touchState.firing = false; touchState.btnLook.clear(); releaseStick();
+  touchState.lookId = null; touchState.pinch = null;
   keys.delete('Space');
-  stick.style.display = 'none'; knob.style.left = knob.style.top = '32px';
+  for (const b of document.querySelectorAll('.tbtn.down')) b.classList.remove('down');
 }
-const holdBtn = (id, on, off) => {
+addEventListener('resize', resetTouchInput);
+addEventListener('orientationchange', resetTouchInput);
+document.addEventListener('visibilitychange', resetTouchInput);
+// Ein Finger verlässt seinen Knopf (losgelassen oder abgebrochen); erst der letzte lässt den Knopf los
+function liftBtn(id) {
+  const f = touchState.btnLook.get(id);
+  if (!f) return;
+  touchState.btnLook.delete(id);
+  if ([...touchState.btnLook.values()].some(o => o.el === f.el)) return;
+  f.el.classList.remove('down'); f.off?.();
+}
+// Knopf mit Umsehen: der Finger dreht die Sicht auch weit neben dem Knopf weiter, bis er abhebt
+const lookBtn = (id, on, off) => {
   const el = $(id);
-  el.addEventListener('touchstart', e => { e.preventDefault(); audio(); on(); }, { passive: false });
-  el.addEventListener('touchend', e => { e.preventDefault(); off?.(); }, { passive: false });
-  el.addEventListener('touchcancel', e => { off?.(); });
+  el.addEventListener('touchstart', e => {
+    e.preventDefault(); audio(); pruneTouches(e);
+    for (const t of e.changedTouches) touchState.btnLook.set(t.identifier, { el, off, ...touchAt(t, e) });
+    el.classList.add('down'); on();
+  }, { passive: false });
+  el.addEventListener('touchmove', e => {
+    e.preventDefault();
+    for (const t of e.changedTouches) { const f = touchState.btnLook.get(t.identifier); if (f) dragLook(f, t, e); }
+  }, { passive: false });
+  const end = e => { if (e.cancelable) e.preventDefault(); for (const t of e.changedTouches) liftBtn(t.identifier); };
+  el.addEventListener('touchend', end, { passive: false });
+  el.addEventListener('touchcancel', end);
   el.addEventListener('click', () => { on(); off?.(); });
 };
-holdBtn('t-fire', () => { touchState.firing = true; }, () => { touchState.firing = false; });
-holdBtn('t-jump', () => { keys.add('Space'); queueJump(); }, () => keys.delete('Space'));
+const holdBtn = (id, on) => {
+  const el = $(id);
+  el.addEventListener('touchstart', e => { e.preventDefault(); audio(); el.classList.add('down'); on(); }, { passive: false });
+  el.addEventListener('touchend', e => { e.preventDefault(); el.classList.remove('down'); }, { passive: false });
+  el.addEventListener('touchcancel', () => el.classList.remove('down'));
+  el.addEventListener('click', on);
+};
+lookBtn('t-fire', () => { touchState.firing = true; }, () => { touchState.firing = false; });
+lookBtn('t-jump', () => { keys.add('Space'); queueJump(); }, () => keys.delete('Space'));
 holdBtn('t-reload', () => reload());
+holdBtn('t-weapon', () => { if (typeof switchWeapon === 'function') switchWeapon(1); });
 holdBtn('t-hook', () => fireHook());
-holdBtn('t-glide', () => { if (state.tools.glider && !state.onGround && hook.s !== 'fest') queueJump(); });
 holdBtn('t-view', () => toggleView());
 holdBtn('t-toy', () => toyAction());
 holdBtn('t-pause', () => pause());
+
+// ---------------- Zielhilfe und Auto-Feuer (nur Touch, nicht beim Reiten) ----------------
+const AIM = { range: 0.6, cone: 1.6 * Math.PI / 180, pull: 6 * Math.PI / 180, rate: 0.35 };
+const aimRay = new THREE.Ray(), aimFwd = new THREE.Vector3(), aimTo = new THREE.Vector3(), aimEye = new THREE.Vector3(), aimBest = new THREE.Vector3();
+// Rückfallliste, falls aimTargets() (Waffen) fehlt
+function aimFallback() {
+  const out = enemies.map(e => ({ pos: e.pos, r: e.r * 1.15 }));
+  for (const o of state.world.objectives || []) if (o.type === 'nest' && !o.done) out.push({ pos: new THREE.Vector3(o.pos.x, o.pos.y + 0.0115, o.pos.z), r: 0.0138 });
+  const bs = bossToy();
+  if (bs) { const n = toySpheres(bs); for (let i = 0; i < n; i++) out.push({ pos: new THREE.Vector3(toySB[i].x, toySB[i].y, toySB[i].z), r: toySB[i].r }); }
+  return out;
+}
+const aimList = () => (typeof aimTargets === 'function' ? aimTargets() : aimFallback());
+// freie Sicht von from bis kurz vor die Zielkugel
+function aimClear(from, t) {
+  const d = from.distanceTo(t.pos);
+  aimRay.origin.copy(from); aimRay.direction.copy(t.pos).sub(from).divideScalar(d || 1);
+  return !state.world.collider.geometry.boundsTree.raycastFirst(aimRay, THREE.DoubleSide, 0, Math.max(0, d - t.r));
+}
+// Ziel mit dem kleinsten Winkel zu dir: { t, ang, dist }
+function aimPick(origin, dir) {
+  let best = null;
+  for (const t of aimList()) {
+    aimTo.copy(t.pos).sub(origin);
+    const dist = aimTo.length();
+    if (dist > AIM.range || dist < 1e-4) continue;
+    const ang = aimTo.angleTo(dir);
+    if (!best || ang < best.ang) best = { t, ang, dist };
+  }
+  return best;
+}
+const aimAssist = {
+  slow: 1, seen: false, seenT: 0, onT: 0,
+  // Schusshilfe (ruft tryFire auf): dir aufs nächste Ziel drehen, wenn es im 1,6°-Kegel liegt und frei ist
+  cone(origin, dir) {
+    const b = aimPick(origin, dir);
+    if (!b || b.ang > AIM.cone || !aimClear(origin, b.t)) return false;
+    dir.copy(b.t.pos).sub(origin).normalize();
+    return true;
+  },
+  update(dt) {
+    this.slow = 1;
+    const help = settings.aimAssist, auto = settings.autoFire;
+    if (!isTouch || !(help || auto) || state.riding || state.respawnT > 0) { this.onT = 0; this.seenT = 0; return; }
+    aimFwd.set(0, 0, -1).applyQuaternion(playCam.quaternion);
+    const b = aimPick(playCam.position, aimFwd);
+    this.seenT -= dt;
+    if (!b || b.ang > Math.max(AIM.pull, 2.5 * Math.atan(b.t.r / b.dist))) { this.onT = 0; return; }
+    // Sichtprüfung nur fürs beste Ziel, alle 0,1 s (bei Zielwechsel sofort)
+    if (this.seenT <= 0 || aimBest.distanceToSquared(b.t.pos) > 4e-4) { this.seenT = 0.1; eyePos(aimEye); this.seen = aimClear(aimEye, b.t); }
+    aimBest.copy(b.t.pos);
+    if (!this.seen) { this.onT = 0; return; }
+    const size = Math.atan(b.t.r / b.dist);
+    if (help) {
+      if (b.ang < 2.5 * size) this.slow = 0.55;
+      // Sog: nur solange ein Daumen arbeitet
+      if (b.ang < AIM.pull && b.ang > 1e-4 && (touchState.stickId !== null || touchState.lookId !== null || touchState.btnLook.size)) {
+        const k = Math.min(1, AIM.rate * (1 - b.ang / AIM.pull) * dt / b.ang);
+        aimTo.copy(b.t.pos).sub(playCam.position).normalize();
+        state.yaw += angDiff(Math.atan2(-aimTo.x, -aimTo.z), state.yaw) * k;
+        state.pitch += (Math.asin(aimTo.y) - state.pitch) * k;
+      }
+    }
+    // Auto-Feuer: 0,15 s im Kegel (oder Fadenkreuz auf dem Ziel); nie mit Sprengwaffen
+    const w = typeof WEAPONS !== 'undefined' ? WEAPONS[state.weapon] : null;
+    if (auto && (!w || w.auto) && b.ang <= Math.max(AIM.cone, 0.8 * size) && b.dist <= (w?.range ?? AIM.range)) {
+      if ((this.onT += dt) >= 0.15 && !touchState.firing) tryFire();
+    } else this.onT = 0;
+  },
+};
 
 
 // ---------------- Physik-Update ----------------
@@ -2868,8 +3056,11 @@ function resetMovers() {
   hook.s = 'idle'; hook.cd = 0; hook.ledge = null; hook.res = null; hook.valid = false; hook.blockT = 0;
   glide.on = false; glide.stallT = 0; glide.rate = 0; glide.roll = 0;
   mantle.on = false; mantle.cd = 0;
-  state.airT = 0;
+  state.airT = 0; state.landT = 0; noAirJump();
 }
+// Sprungzustand: coyote = Boden ohne Sprung verlassen, jumpCut = Sprung noch kürzbar, jumpY = Absprunghöhe (Schirm), chute = neu gedrückt
+Object.assign(state, { jumpCut: false, coyote: false, chute: false, jumpY: Infinity, landT: 0 });
+function noAirJump() { state.coyote = false; state.jumpCut = false; state.jumpY = Infinity; }
 
 // ---------- Kantengriff ----------
 function findLedgeAhead(bvh, dx, dz) {
@@ -2896,6 +3087,7 @@ function startMantle(t) {
   mantle.to.set(t.x, t.y + 0.0005, t.z);
   state.vel.set(0, 0, 0); state.jumpQueued = false; state.jumpBuf = 0; state.onGround = false;
   if (glide.on) closeGlide();
+  noAirJump();
   if (t.y - state.pos.y > 0.006) sfx.mantle();
 }
 function stepMantle(h, bvh) {
@@ -3062,6 +3254,7 @@ function groundWithin(bvh, d) {
   return !!bvh.raycastFirst(hkRay, THREE.DoubleSide, 0, d);
 }
 function openGlide(bvh) {
+  noAirJump();
   glide.on = true; glide.heading = state.yaw; glide.stallT = 0; glide.rate = 0;
   glide.v = THREE.MathUtils.clamp(Math.hypot(state.vel.x, state.vel.z) + 0.4, 0.4, GLIDER.speed);
   state.gliding = false; sfx.pick();
@@ -3120,8 +3313,13 @@ function stepGlide(h, bvh) {
 function stepPlayer(h) {
   const bvh = state.world.collider.geometry.boundsTree;
   if (state.respawnT > 0) return;
+  // Rennen per Stick: am Rand 0,15 s halten, der Ring zeigt es an
+  touchState.runT = touchState.defl >= 0.92 ? touchState.runT + h : 0;
+  const run = touchState.runT >= 0.15 - 1e-9;
+  if (run !== touchState.run) { touchState.run = run; stick.classList.toggle('run', run); }
   if (state.riding) {   // Reiten: die Spielerkapsel ruht, der Sitz folgt dem Spielzeug (stepToysPhysics)
     state.jumpQueued = false; state.jumpBuf = 0; state.vel.set(0, 0, 0); state.moving = false; state.sprinting = false; state.onGround = true; state.fallSpeed = 0;
+    noAirJump();
     return;
   }
   fwd.set(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
@@ -3133,11 +3331,11 @@ function stepPlayer(h) {
   if (keys.has('KeyA')) move.sub(right);
   if (keys.has('ArrowLeft')) state.yaw += 2.2 * h;
   if (keys.has('ArrowRight')) state.yaw -= 2.2 * h;
-  if (touchState.move.lengthSq() > 0.01) { move.addScaledVector(fwd, -touchState.move.y).addScaledVector(right, touchState.move.x); }
+  if (touchState.move.lengthSq() > 1e-6) { move.addScaledVector(fwd, -touchState.move.y).addScaledVector(right, touchState.move.x); }
   const ml = move.length(); if (ml > 1) move.divideScalar(ml);
-  const sprint = !state.carrying && (keys.has('ShiftLeft') || keys.has('ShiftRight') || (isTouch && touchState.move.length() > 0.95));
+  const sprint = !state.carrying && (keys.has('ShiftLeft') || keys.has('ShiftRight') || touchState.run);
   const speed = sprint ? P.sprint : P.walk;
-  const airControl = state.onGround ? 1 : 0.75;
+  const airControl = state.onGround ? 1 : 0.9;
   state.moving = ml > 0.1; state.sprinting = sprint;
   hook.cd = Math.max(0, hook.cd - h); mantle.cd = Math.max(0, mantle.cd - h);
 
@@ -3151,11 +3349,16 @@ function stepPlayer(h) {
   if (state.jumpBuf > 0) { state.jumpBuf -= h; if (state.jumpBuf <= 0) state.jumpQueued = false; }
   if (mantle.on) { stepMantle(h, bvh); return; }
   if (hook.s === 'fly') { hook.flyT -= h; if (hook.flyT <= 0) attachHook(); }
-  if (hook.s === 'fest') { stepHooked(h, bvh); return; }
-  if (state.onGround) state.airT = 0; else state.airT += h;
+  if (hook.s === 'fest') { noAirJump(); stepHooked(h, bvh); return; }
+  if (state.onGround) { state.airT = 0; state.coyote = true; state.chute = false; state.jumpY = state.pos.y; } else state.airT += h;
 
   // Kantengriff: Sprungtaste gehalten und Bewegung zur Wand
   if ((!state.onGround || state.jumpQueued) && tryMantle(bvh)) return;
+  // Springen: Flanke aus jumpQueued, auch noch 0,07 s nach einer Kante (vor dem Gleiter)
+  if (state.jumpQueued && (state.onGround || (state.coyote && state.airT < 0.07 && state.vel.y <= 0))) {
+    state.vel.y = P.jump; state.onGround = false; state.jumpQueued = false; state.jumpBuf = 0;
+    state.coyote = false; state.jumpCut = true; state.jumpY = state.pos.y; state.chute = false;
+  } else if (state.jumpQueued && !state.onGround) state.chute = true;
   // Gleiter: Tipp in der Luft klappt auf und zu
   const inUp = updraftLift(state.pos) > 0;
   if (state.tools.glider && state.jumpQueued && !state.onGround && (state.airT >= 0.06 || inUp)) {
@@ -3164,13 +3367,17 @@ function stepPlayer(h) {
   }
   if (glide.on) { stepGlide(h, bvh); return; }
 
-  // Springen: Flanke aus jumpQueued; Schirm (ohne Gleiter): in der Luft, fallend, Leertaste gehalten
-  if (state.jumpQueued && state.onGround) {
-    state.vel.y = P.jump; state.onGround = false; state.jumpQueued = false; state.jumpBuf = 0;
+  // Variable Höhe: früh losgelassen wird der Aufstieg gekappt
+  if (state.jumpCut) {
+    if (state.vel.y <= 0) state.jumpCut = false;
+    else if (!keys.has('Space') && state.vel.y > 0.45) { state.vel.y = 0.45; state.jumpCut = false; }
   }
+  // Schirm (ohne Gleiter): in der Luft, fallend, Leertaste gehalten; erst unter der Absprunghöhe oder nach neuem Druck
   const lift = updraftLift(state.pos) * 0.5;
   if (inUp && !state.upHint && state.tools.glider) { state.upHint = true; toast('Aufwind', 'Gleiter öffnen: Aufwind trägt dich hoch', 3); }
-  state.gliding = !state.tools.glider && !state.onGround && keys.has('Space') && (state.vel.y < 0 || lift > 0);
+  if (!keys.has('Space')) state.chute = false;
+  state.gliding = !state.tools.glider && !state.onGround && keys.has('Space') && (state.vel.y < 0 || lift > 0) && (state.chute || state.pos.y < state.jumpY);
+  if (state.gliding) state.chute = true;
   if (state.gliding && lift > 0) state.vel.y = Math.max(state.vel.y, lift - P.glideTerminal + P.gravity * h);
   const term = state.gliding ? P.glideTerminal : P.terminal;
 
@@ -3178,7 +3385,15 @@ function stepPlayer(h) {
   const wasGround = state.onGround, vyBefore = state.vel.y;
   stepBody(bvh, playerBody, hdv, h, term);
   if (!wasGround && state.onGround && vyBefore < -1.0) blip('sine', 120, 60, 0.08, 0.06);
+  if (!wasGround && state.onGround && vyBefore < -0.6) { addPuff(state.pos, 0xd8cfba, 8, 0.0008, 0.03); state.landT = 0.15; }
   state.fallSpeed = -state.vel.y;
+}
+
+// Landung: die Kamera sackt 1,2 mm ein und federt in 0,15 s zurück
+function landDip(dt) {
+  if (state.landT <= 0 || reducedMotion()) return 0;
+  state.landT = Math.max(0, state.landT - dt);
+  return 0.0012 * Math.sin(Math.PI * (1 - state.landT / 0.15));
 }
 
 // Kamera, Kopfwippen, Waffe: einmal pro Bild
@@ -3215,6 +3430,7 @@ function updateView(dt) {
     const dist = hit ? Math.max(hit.distance * 0.5, hit.distance - 0.004) : want;
     playCam.position.copy(camAim).addScaledVector(viewRay.direction, dist);
   }
+  playCam.position.y -= landDip(dt);
   const lowered = gl || mantle.on;
   gun.visible = state.view === 'fp';
   gun.position.x = 0.0042 * Math.min(1, 0.55 + 0.45 * playCam.aspect) + Math.cos(state.bob * 0.5) * 0.00015;
@@ -3470,7 +3686,7 @@ function stepEnemies(dt) {
 function die() {
   if (state.respawnT > 0) return;
   state.deaths++; state.respawnT = 1.5; state.hp = 0;
-  releaseHook(false); resetMovers(); state.vel.set(0, 0, 0);
+  releaseHook(false); resetMovers(); state.vel.set(0, 0, 0); resetTouchInput();
   for (const t of toyList()) { if (t.state !== 'schlaf') sleepToy(t, 'tod'); t.pending = 0; if (t.id === 'knirsch' && !t.tamed) t.hp = t.maxHp; }
   if (state.carrying) { state.carrying.mesh.visible = true; state.carrying = null; }
   toast('Plattgefusselt', 'Zurück im Lager. Der Fortschritt bleibt.', 1.5);
@@ -3748,7 +3964,7 @@ function recomputeChapter(announce = false) {
   let c = 3;
   for (let i = 1; i <= 3; i++) if (chapterOpen(i).length) { c = i; break; }
   if (announce && c !== state.chapter && c > state.chapter) {
-    toast(`Kapitel ${c} · ${CHAPTER_TITLES[c - 1]}`, c === 2 ? 'Mit dem Enterhaken (E) wird das Möbelgebirge begehbar.' : 'Der Gleiter trägt dich: Leertaste in der Luft.', 3.5);
+    toast(`Kapitel ${c} · ${CHAPTER_TITLES[c - 1]}`, c === 2 ? `Mit dem Enterhaken (${isTouch ? 'Haken-Knopf' : 'E'}) wird das Möbelgebirge begehbar.` : `Der Gleiter trägt dich: ${isTouch ? 'Sprungknopf' : 'Leertaste'} in der Luft.`, 3.5);
   }
   state.chapter = c;
   if (w.objectives) activateChapter(w);
@@ -3775,7 +3991,7 @@ function completeObjective(o, silent = false) {
   else if (o.type === 'nest') { state.score += 500; toast('Nest zerstört', '', 1.6); }
   else if (o.type === 'spiel') { state.score += 300; toast('Bonusziel geschafft', `${o.label} · +2 Funkenstaub`, 3); }
   else if (o.type === 'fund') { state.score += 300; toast('Ohrstecker im Lager', 'Geschafft.', 2); }
-  else if (o.type === 'werkzeug') toast(o.tool === 'hook' ? 'Enterhaken erhalten' : 'Gleiter erhalten', o.tool === 'hook' ? 'E oder rechte Maustaste wirft den Haken.' : 'Leertaste in der Luft klappt ihn auf und zu.', 3.5);
+  else if (o.type === 'werkzeug') toast(o.tool === 'hook' ? 'Enterhaken erhalten' : 'Gleiter erhalten', o.tool === 'hook' ? (isTouch ? 'Der Haken-Knopf wirft den Haken.' : 'E oder rechte Maustaste wirft den Haken.') : `${isTouch ? 'Sprungknopf' : 'Leertaste'} in der Luft klappt ihn auf und zu.`, 3.5);
   recomputeChapter(true);
   saveProgress();
 }
@@ -4024,8 +4240,11 @@ function updateTools() {
   tg.classList.toggle('stall', glide.on && glide.stallT > 0);
   tg.classList.toggle('locked', false);
   $('glide-txt').textContent = glide.on && glide.stallT > 0 ? 'Abriss!' : hasG ? 'Gleiter' : 'Schirm';
-  $('t-hook').classList.toggle('off', !state.tools.hook);
-  $('t-glide').classList.toggle('off', !hasG);
+  $('t-hook').hidden = !state.tools.hook;
+  $('t-reload').hidden = !(state.ammo < state.mag);
+  const air = glide.on || (!state.onGround && state.airT > 0.05 && !state.riding && !mantle.on && hook.s !== 'fest');
+  const jm = air ? (hasG ? 'glide' : 'umb') : 'jump', tj = $('t-jump');
+  if (tj.dataset.mode !== jm) { tj.dataset.mode = jm; tj.setAttribute('aria-label', jm === 'glide' ? 'Gleiter' : jm === 'umb' ? 'Schirm' : 'Sprung'); }
   $('glider-ribs').classList.toggle('show', glide.on && state.view === 'fp');
 }
 
@@ -5708,11 +5927,11 @@ function syncRider(toy) {
   state.pos.set(toy.body.pos.x + s[0] * c + s[2] * sn, toyFootY(toy) + s[1], toy.body.pos.z - s[0] * sn + s[2] * c);
 }
 function toyInput() {
-  const k = keys, t = touchState.move, tm = t.lengthSq() > 0.01;
+  const k = keys, t = touchState.move, tm = t.lengthSq() > 1e-6;
   const clamp1 = v => Math.max(-1, Math.min(1, v));
   const thr = clamp1((k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0) + (tm ? -t.y : 0));
   const steer = clamp1((k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0) + (tm ? t.x : 0));
-  return { thr, steer, boost: k.has('ShiftLeft') || k.has('ShiftRight') || (tm && t.length() > 0.95), space: k.has('Space') };
+  return { thr, steer, boost: k.has('ShiftLeft') || k.has('ShiftRight') || touchState.run, space: k.has('Space') };
 }
 // ---------- Platzierung, Bonusziele ----------
 // (x, y = Oberkante der Fläche, z) im Demo-Zimmer, je an einer Möbel-Verankerung (siehe furniturePoint)
@@ -6363,7 +6582,7 @@ function updateToyHud() {
   const txt = info ? info.text : '';
   if (txt !== toyHud.promptTxt) { toyHud.promptTxt = txt; E.prompt.textContent = txt; E.prompt.hidden = !txt; }
   const btn = info && info.btn ? info.btn : '';
-  if (btn !== toyHud.btn) { toyHud.btn = btn; E.btn.hidden = !btn; E.btn.textContent = btn; }
+  if (btn !== toyHud.btn) { toyHud.btn = btn; E.btn.hidden = !btn; E.btn.setAttribute('aria-label', btn); E.btn.dataset.mode = btn === 'Absteigen' ? 'off' : 'wake'; }
   const act = toyList().find(t => t.state === 'wach');
   if (act) {
     if (act.def.name !== toyHud.energyName) { toyHud.energyName = act.def.name; E.name.textContent = act.def.name + ' · Aufziehfeder'; E.energy.hidden = false; }
@@ -6401,6 +6620,7 @@ function simulate(dt) {
   if (state.respawnT <= 0) { stepCrumbs(dt); stepObjectives(dt); }
   updateToys(dt);
   probeHook(dt);
+  aimAssist.update(dt);
   state.hurtFlash = Math.max(0, state.hurtFlash - dt * 1.5);
   updateView(dt);
   updateHud();
@@ -6816,6 +7036,7 @@ function sanitizeSettings(raw) {
   const num = (v, lo, hi, d) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
   out.volume = Math.round(num(o.volume, 0, 100, out.volume)); out.muted = o.muted === true;
   out.sens = num(o.sens, 0.5, 2, 1); out.touch = num(o.touch, 0.5, 2, 1); out.invertY = o.invertY === true;
+  out.aimAssist = o.aimAssist !== false; out.autoFire = o.autoFire !== false; out.btnScale = num(o.btnScale, 0.85, 1.3, 1); out.lefty = o.lefty === true;
   return out;
 }
 const saveSettings = () => { lsSet('winzling.settings', JSON.stringify(settings)); };
@@ -6826,6 +7047,15 @@ function syncSettingsUI() {
   $('set-sens').value = settings.sens; $('set-sens-out').textContent = fmtX(settings.sens);
   $('set-touch').value = settings.touch; $('set-touch-out').textContent = fmtX(settings.touch);
   $('set-invert').checked = settings.invertY;
+  $('set-aim').checked = settings.aimAssist; $('set-auto').checked = settings.autoFire; $('set-lefty').checked = settings.lefty;
+  $('set-btn').value = settings.btnScale; $('set-btn-out').textContent = fmtX(settings.btnScale);
+  applyTouchSettings();
+}
+// Knopfgröße und Linkshänder wirken über CSS
+function applyTouchSettings() {
+  document.documentElement.style.setProperty('--tb', settings.btnScale);
+  document.documentElement.classList.toggle('lefty', settings.lefty);
+  $('touch').classList.toggle('lefty', settings.lefty);
 }
 function syncViewButtons() { document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === state.view))); }
 function initSettings() {
@@ -6836,6 +7066,8 @@ function initSettings() {
   $('set-sens').addEventListener('input', e => { settings.sens = +e.target.value; syncSettingsUI(); saveSettings(); });
   $('set-touch').addEventListener('input', e => { settings.touch = +e.target.value; syncSettingsUI(); saveSettings(); });
   $('set-invert').addEventListener('change', e => { settings.invertY = e.target.checked; saveSettings(); });
+  for (const [id, k] of [['set-aim', 'aimAssist'], ['set-auto', 'autoFire'], ['set-lefty', 'lefty']]) $(id).addEventListener('change', e => { settings[k] = e.target.checked; applyTouchSettings(); saveSettings(); });
+  $('set-btn').addEventListener('input', e => { settings.btnScale = +e.target.value; syncSettingsUI(); saveSettings(); });
   document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => { if (!state.riding) setView(b.dataset.view); }));
 }
 
@@ -7555,7 +7787,7 @@ window.__winzling = {
   foto, buildPhotoWorld, playPhotoRoom, ingestPhoto, fotoIdFor, fotoAssign, fotoAssignMany, fotoFetch, fotoStore, fotoRemove, ROOM0, getUsePL: () => !dragMode, look, clock, detectUp, detectFloorY, loadScanFile,
   TOYS, TOYC, wakeToy, sleepToy, tryWakeToy, toyAction, mount, dismount, stepToysPhysics, updateToys, toyById, toyList, toyFree, toyFootY, toySpheres, toySB, damageNest, damageBoss, addStaub, furniturePoint, toyPlanFor, makeToyMesh, toyPromptInfo, bossToy, TOY_PLACES, TOY_GOALS, RING_POS, hook, glide, mantle, HOOK, fireHook, hookTarget, releaseHook, tryMantle, findLedgeAhead, updraftLift, hasClearance, sphereFree, probeGround, resetMovers,
   GFX, setGfx, setView, figure, fig, rope, muzzleWorld, updateFigure, updateRope, renderFrame, loadPost, startGame, completeObjective, stepObjectives, stepCrumbs, die, respawn, toLager, hitscan, destroyNest, trackList, saveProgress, loadProgress, roomIdFor,
-  ui, settings, applyMaster, get masterGain() { return masterGain; }, get avatarLook() { return avatarLook; }, sanitizeLook, buildFigure, applyLook, applyLookAll, animateInst, countTris, stage, stageStep, figInst, figKick, figHit, hands, updateHands, LOOK_LISTS, LOOK_DEFAULT, PAL, SCREENS, showScreen, goUp, showMenu, confirmModal, closeModal, sanitizeSettings, edSaveNow, edRandom, menuToast, showPauseSettings, pause, resume, drawPv,
+  aimAssist, resetTouchInput, ui, settings, applyMaster, get masterGain() { return masterGain; }, get avatarLook() { return avatarLook; }, sanitizeLook, buildFigure, applyLook, applyLookAll, animateInst, countTris, stage, stageStep, figInst, figKick, figHit, hands, updateHands, LOOK_LISTS, LOOK_DEFAULT, PAL, SCREENS, showScreen, goUp, showMenu, confirmModal, closeModal, sanitizeSettings, edSaveNow, edRandom, menuToast, showPauseSettings, pause, resume, drawPv,
   buildObjectives, generateScanObjectives, SCAN_STATS, DEMO_OBJECTIVES, toggleView, spawnCrumb, setWorld, getDemoWorld, updateView, seedFrom, winGame, objectsOf: () => state.world.objectives,
 };
 

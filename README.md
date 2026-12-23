@@ -10,7 +10,7 @@ Winzling ist ein Erkundungsspiel: Du startest im „Lager“ (dem Startpunkt), s
 | --- | --- |
 | W A S D | Laufen (Shift: Rennen) |
 | Maus | Umschauen, Linksklick schießt |
-| Leertaste | Springen. An einer Kante gedrückt halten: hochziehen. In der Luft halten: Löwenzahnschirm. Am Seil: loslassen. Mit Gleiter: Tipp in der Luft klappt ihn auf und zu |
+| Leertaste | Springen (kurz tippen: niedrig, halten: hoch). An einer Kante gedrückt halten: hochziehen. In der Luft halten: Löwenzahnschirm. Am Seil: loslassen. Mit Gleiter: Tipp in der Luft klappt ihn auf und zu |
 | E oder rechte Maustaste | Enterhaken werfen (ab Kapitel 2), am Seil erneut drücken: lösen |
 | W / S am Seil | Einholen / Nachlassen, A D schwingen |
 | V | Ego-Sicht oder Außenansicht (Mausrad zoomt) |
@@ -19,7 +19,20 @@ Winzling ist ein Erkundungsspiel: Du startest im „Lager“ (dem Startpunkt), s
 | F | Spielzeug wecken oder einschlafen lassen (am Spielzeug, oder wenn du reitest: absteigen). Auf dem Handy der Knopf „Wecken“ |
 | Esc | Pause (dort: Fortsetzen, Zurück zum Lager, Einstellungen, Hauptmenü) |
 
-Auf dem Handy: links ein Touch-Stick zum Laufen, rechts Knöpfe für Feuer, Sprung, Haken, Gleiter, Laden, Sicht und (in der Nähe eines Spielzeugs) Wecken. Zum Umschauen wischst du auf dem Bildschirm.
+Auf dem Handy (die Knöpfe zeigen Symbole, nur die gerade nutzbaren sind sichtbar):
+
+| Touch | Aktion |
+| --- | --- |
+| Links unten ziehen | Laufen (Stick). Ganz außen halten: Rennen, der Ring wird gelb |
+| Sonst auf dem Bild wischen | Umsehen, schnelles Wischen dreht weiter |
+| Feuer | Schießen; Finger dabei ziehen dreht die Sicht |
+| Sprung | Kurz tippen: niedrig, halten: hoch. An Kanten hochziehen, am Seil loslassen. In der Luft halten: Schirm; mit Gleiter tippen: auf und zu |
+| Haken | Enterhaken (erscheint, sobald du ihn hast) |
+| Laden / Waffe | Nachladen (bei angebrochenem Magazin) / Waffe wechseln (ab zwei Waffen) |
+| Wecken | Neben einem Spielzeug: wecken, aufsteigen, absteigen |
+| Sicht / Pause | Oben in der Mitte |
+
+**Zielhilfe** (bremst das Fadenkreuz am Gegner und zieht sanft mit), **Auto-Feuer**, **Knopfgröße** und **Linkshänder** stehen in den Einstellungen unter „Steuerung“.
 
 ### Lebendige Spielsachen
 
@@ -42,7 +55,7 @@ Das Menü sieht aus wie eine Schreibtischunterlage: Start mit **Spielen**, dann 
 
 **Winzling gestalten:** Körper (Statur, Kopf, Hautton), Gesicht (Augen, Brauen, Mund, Sommersprossen, Brille, Wangenrot), Haare, Kleidung (Oberteil, Hose, Schuhe, je mit Farbfeldern und eigener Farbe) und Ausrüstung (Rucksack, Schirm, Gleitermuster, Enterhaken). Die Vorschau dreht sich per Ziehen oder Pfeiltasten; Stehen, Laufen und Gleiten zeigen Animationen. **Zufall** würfelt, **Zurücksetzen** stellt den Standard her. Der Name hat höchstens 16 Zeichen. Gespeichert wird automatisch in `winzling.avatar`; der Winzling sieht in Außenansicht, Ego-Händen, Menü und Siegerbild gleich aus.
 
-**Einstellungen** (auch im Pausenmenü): Grafikstufe, Gesamtlautstärke (null ist still, auch der Motor) mit Stumm, Mausempfindlichkeit, Y-Achse umkehren und Empfindlichkeit für Umsehen per Touch. Alles wird in `winzling.settings` gemerkt; ist der Speicher kaputt oder gesperrt, gelten die Standardwerte.
+**Einstellungen** (auch im Pausenmenü): Grafikstufe, Gesamtlautstärke (null ist still, auch der Motor) mit Stumm, Mausempfindlichkeit, Y-Achse umkehren und Empfindlichkeit für Umsehen per Touch; auf Touch-Geräten zusätzlich Zielhilfe, Auto-Feuer, Linkshänder und Knopfgröße. Alles wird in `winzling.settings` gemerkt; ist der Speicher kaputt oder gesperrt, gelten die Standardwerte.
 
 ### Ablauf
 
