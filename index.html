@@ -56,47 +56,57 @@ body {
 /* ---------- HUD ---------- */
 #hud { position: fixed; inset: 0; pointer-events: none; font-variant-numeric: tabular-nums; }
 #hud[hidden] { display: none !important; }
+/* Papierzettel mit Klebestreifen, leicht schief (rotate statt transform: die Positionen bleiben) */
 .hud-box {
   position: absolute;
-  background: var(--glass);
-  border: 1px solid var(--glass-line);
-  border-top-color: rgba(251, 243, 220, 0.34);
-  border-radius: var(--r-glass);
+  background: rgba(251, 243, 220, 0.94);
+  color: var(--ink);
+  border-radius: var(--r-paper);
   padding: 8px 12px;
-  backdrop-filter: blur(4px);
+  box-shadow: var(--sh-lie);
 }
-#hud-tl { top: calc(12px + env(safe-area-inset-top, 0px)); left: max(12px, env(safe-area-inset-left, 0px)); max-width: calc(50vw - 40px); }
+.hud-box::before { content: ""; position: absolute; top: -5px; left: 50%; width: 28px; height: 10px; margin-left: -14px; rotate: -3deg; background: var(--tape); box-shadow: 0 1px 1px rgba(0,0,0,.2); }
+#hud-tl { rotate: -.6deg; } #hud-tr { rotate: .5deg; } #hud-br { rotate: -.4deg; }
+#hud-tl { top: calc(12px + env(safe-area-inset-top, 0px)); left: max(12px, env(safe-area-inset-left, 0px)); max-width: min(300px, 30vw); }
 #hud-tr { top: calc(12px + env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); text-align: right; max-width: calc(50vw - 40px); }
 #hud-bl { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); left: max(12px, env(safe-area-inset-left, 0px)); width: min(260px, 40vw); }
 #hud-br { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); text-align: right; max-width: 44vw; }
-.hud-label { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted-on-glass); }
+.hud-label { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
 .hud-big { font-family: var(--font-display); font-size: 22px; line-height: 1.1; }
 #wave-line { font-family: var(--font-display); font-size: 16px; }
-#scale-line { font-size: 12px; color: var(--muted-on-glass); margin-top: 2px; }
+#scale-line { font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
 #hp-bar, #toy-bar, #boss-track { position: relative; }
-#hp-bar::after, #toy-bar::after, #boss-track::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(251,243,220,0.42) calc(10% - 1px) 10%); }
-#hp-bar { height: 10px; border-radius: 5px; background: rgba(255,255,255,0.12); overflow: hidden; margin-top: 4px; }
+#hp-bar::after, #toy-bar::after, #boss-track::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(29,26,23,0.55) calc(10% - 1px) 10%); }
+/* Maßband: Papierspur mit Tuscherand und Teilstrichen */
+#hp-bar, #toy-bar, #boss-track { height: 12px; border: 2px solid var(--ink); border-radius: 2px; background: #fffaf0; overflow: hidden; margin-top: 4px; }
 #hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, var(--eraser), var(--pencil)); transition: width 0.15s; }
 #crosshair {
   position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; transform: translate(-50%, -50%);
 }
 #crosshair::before, #crosshair::after {
-  content: ""; position: absolute; background: var(--paper); box-shadow: 0 0 2px #000;
+  content: ""; position: absolute; background: var(--paper); box-shadow: 0 0 0 1px rgba(29,26,23,.55);
 }
 #crosshair::before { left: 10px; top: 2px; width: 2px; height: 18px; }
 #crosshair::after { top: 10px; left: 2px; height: 2px; width: 18px; }
 #crosshair.hit::before, #crosshair.hit::after { background: var(--eraser); }
 #vignette { position: absolute; inset: 0; box-shadow: inset 0 0 120px 40px rgba(232, 106, 106, 0); transition: box-shadow 0.25s; }
 #toast {
-  position: absolute; left: 50%; top: 22%; transform: translateX(-50%);
-  font-family: var(--font-display); font-size: clamp(18px, 4vw, 30px); text-align: center;
-  color: var(--paper); text-shadow: 0 2px 0 var(--ink), 0 0 18px rgba(0,0,0,0.6);
-  opacity: 0; transition: opacity 0.3s; width: min(90vw, 700px); text-wrap: balance; pointer-events: none;
-  background: var(--glass); border: 1px solid var(--glass-line); border-radius: var(--r-glass); padding: 4px 10px;
+  position: absolute; left: 50%; top: 22%; transform: translateX(-50%); rotate: -.7deg;
+  font-family: var(--font-display); font-size: clamp(15px, 2.2vw, 22px); line-height: 1.2; text-align: center;
+  color: var(--ink); opacity: 0; transition: opacity 0.3s; width: min(90vw, 560px); text-wrap: balance; pointer-events: none;
+  background: #ffe9a6; border-radius: var(--r-paper); padding: 10px 14px 9px; box-shadow: var(--sh-lie);
 }
-#toast::before { content: ""; position: absolute; left: -10px; top: -8px; width: 34px; height: 14px; transform: rotate(-35deg); background: var(--tape); }
+#toast::before { content: ""; position: absolute; left: -10px; top: -5px; width: 34px; height: 12px; transform: rotate(-35deg); background: var(--tape); }
 #toast.show { opacity: 1; }
-#toast small { display: block; font-family: var(--font-body); font-size: 15px; font-weight: 500; margin-top: 6px; }
+#toast small { display: block; font-family: var(--font-body); font-size: 14px; font-weight: 500; line-height: 1.35; margin-top: 4px; }
+/* Am Rechner oben statt in der Bildmitte; schmale Fenster: unter die Zettel; beim Boss unter dessen Leiste */
+@media (pointer: fine) {
+  #toast { top: calc(12px + env(safe-area-inset-top, 0px)); width: min(520px, 36vw); }
+  #hud:has(#boss-bar:not([hidden])) #toast { top: calc(80px + env(safe-area-inset-top, 0px)); }
+}
+@media (pointer: fine) and (max-width: 720px) {
+  #toast, #hud:has(#boss-bar:not([hidden])) #toast { top: calc(150px + env(safe-area-inset-top, 0px)); width: min(520px, 90vw); }
+}
 
 /* ---------- Schreibtisch-Set: Komponenten ---------- */
 :focus-visible { outline: 3px solid var(--stamp); outline-offset: 3px; }
@@ -203,10 +213,18 @@ body {
 
 /* ---------- Hauptmenü: Schreibtischunterlage links ---------- */
 #menu { display: block; padding: 0; overflow: hidden; pointer-events: none; background: none; }
-#menu::before { content: ""; position: absolute; inset: 0 auto 0 0; width: min(560px, 100%); background: linear-gradient(90deg, rgba(15,13,11,.75) 0, rgba(15,13,11,.75) 75%, rgba(15,13,11,0) 100%); pointer-events: none; }
-#menu[data-screen="avatar"]::before { width: 100%; background: linear-gradient(90deg, rgba(15,13,11,.6), rgba(15,13,11,.3)); }
+/* Schneidematte: 24-px-Raster, rechts eine Maßband-Kante */
+#menu::before { content: ""; position: absolute; inset: 0 auto 0 0; z-index: 1; width: min(444px, 100%); pointer-events: none; box-shadow: 8px 0 24px rgba(0,0,0,.35);
+  background:
+    repeating-linear-gradient(0deg, var(--ink) 0 1px, transparent 1px 8px) right / 7px 100% no-repeat,
+    linear-gradient(var(--paper), var(--paper)) right / 14px 100% no-repeat,
+    repeating-linear-gradient(0deg, rgba(251,243,220,.06) 0 1px, transparent 1px 24px),
+    repeating-linear-gradient(90deg, rgba(251,243,220,.06) 0 1px, transparent 1px 24px),
+    #24443f; }
+#menu::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 90% at 65% 55%, transparent 55%, rgba(15,13,11,.38)); }
+#menu[data-screen="avatar"]::before { width: 100%; box-shadow: none; background: linear-gradient(90deg, rgba(15,13,11,.6), rgba(15,13,11,.3)); }
 #menu .mat {
-  position: absolute; left: 0; top: 0; bottom: 0; width: min(420px, 100%); pointer-events: auto; overflow-x: hidden; overflow-y: auto; touch-action: pan-y;
+  position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: min(420px, 100%); pointer-events: auto; overflow-x: hidden; overflow-y: auto; touch-action: pan-y;
   padding: max(24px, env(safe-area-inset-top, 0px)) 24px max(24px, env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left, 0px));
   color: var(--text-on-glass); scrollbar-width: thin;
 }
@@ -224,6 +242,13 @@ body {
 .navlist .btn { justify-content: space-between; width: 100%; text-align: left; }
 .navlist .btn .hand { font-size: 20px; color: var(--pencil-text); margin-left: auto; }
 .navlist .btn::after { content: "›"; font-size: 24px; line-height: 1; margin-left: var(--s2); }
+/* Karteikarten: leicht schief mit Farbreiter, beim Überfahren gerade */
+.navlist .btn { rotate: -.4deg; border-left-width: 6px; border-left-color: var(--stamp); transition: rotate var(--t-fast) var(--ease), transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease); }
+.navlist .btn:nth-child(even) { rotate: .3deg; }
+.navlist .btn:nth-child(2) { border-left-color: var(--pencil); }
+.navlist .btn:nth-child(3) { border-left-color: var(--mint); }
+.navlist .btn:nth-child(4) { border-left-color: var(--eraser); }
+.navlist .btn:hover, .navlist .btn:focus-visible { rotate: 0deg; }
 .sheet { position: relative; background: var(--paper); color: var(--ink); padding: var(--s5) var(--s4) var(--s4); border-radius: var(--r-paper); box-shadow: var(--sh-lift); background-image: repeating-linear-gradient(0deg, transparent 0 27px, rgba(80,120,190,.14) 27px 28px); background-position: 0 14px; }
 .sheet::before { content: ""; position: absolute; top: -10px; left: 24px; width: 96px; height: 22px; transform: rotate(-2deg); background: var(--tape); box-shadow: 0 1px 2px rgba(0,0,0,.2); }
 .sheet-head { display: flex; align-items: center; gap: var(--s3); margin-bottom: var(--s3); }
@@ -338,13 +363,14 @@ body {
   #foto .note { padding: 20px 14px 16px; }
   #foto-slots { grid-template-columns: 1fr; }
 }
-#menu-fig { display: none; position: absolute; right: 3vw; bottom: 0; width: min(34vw, 440px); height: min(66vh, 600px); pointer-events: none; }
+#menu-fig { display: none; position: absolute; right: 3vw; bottom: 0; width: min(38vw, 520px); height: min(66vh, 600px); pointer-events: none; }
 @media (min-width: 900px) and (min-height: 520px) { #menu[data-screen="start"] #menu-fig { display: block; } }
 .calib-actions { margin-top: var(--s4); } .foto-steps-row { margin-top: var(--s2); } .foto-build-row { margin-top: var(--s4); } .foto-opts { margin-top: 0; }
 .toast-note[hidden] { display: none; }
 /* Layouts: Handy hochkant, Handy quer */
 @media (max-width: 700px) {
-  #menu::before { width: 100%; background: rgba(15,13,11,.82); }
+  #menu::before { width: 100%; box-shadow: none; background:
+    repeating-linear-gradient(0deg, rgba(251,243,220,.06) 0 1px, transparent 1px 24px), repeating-linear-gradient(90deg, rgba(251,243,220,.06) 0 1px, transparent 1px 24px), rgba(36,68,63,.93); }
   #menu .mat { width: 100%; padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
   #menu[data-screen="avatar"]::before { background: rgba(15,13,11,.5); }
   .worlds { grid-template-columns: 1fr; }
@@ -359,7 +385,8 @@ body {
   .sheet.ed-card { padding-top: 0; }
 }
 @media (max-height: 500px) and (min-width: 640px) {
-  #menu::before { width: 100%; background: rgba(15,13,11,.8); }
+  #menu::before { width: 100%; box-shadow: none; background:
+    repeating-linear-gradient(0deg, rgba(251,243,220,.06) 0 1px, transparent 1px 24px), repeating-linear-gradient(90deg, rgba(251,243,220,.06) 0 1px, transparent 1px 24px), rgba(36,68,63,.93); }
   #menu .mat { width: 100%; padding: 12px max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px)); }
   .screen h1 { font-size: 40px; }
   .start-head .hand { margin-bottom: var(--s3); }
@@ -382,25 +409,27 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .note, .modal, #death .note { transform: none; }
   .screen, .tabpanel, .modal, .stamp.in, #death .note { animation: fadein var(--t-fast) linear; }
-  .btn, .card, .tab { transition: none; }
+  .btn, .navlist .btn, .card, .tab { transition: none; }
   .tab[aria-selected="true"] { transform: none; }
 }
 
 /* ---------- Erkundung: Ziele, Werkzeuge, Zielpfeil ---------- */
 #goal-list { list-style: none; margin: 4px 0 0; padding: 0; font-size: 13px; line-height: 1.35; }
 #goal-list li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#goal-list li.done { color: var(--mint); text-decoration: line-through; text-decoration-color: rgba(95,201,168,0.5); }
-#goal-list li.track { color: var(--pencil); }
+#goal-list li.done { color: var(--mint-text); text-decoration: line-through; text-decoration-color: rgba(28,111,87,0.5); }
+#goal-list li.track { color: var(--pencil-text); font-weight: 700; }
 #tools { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 8px; }
-.tool { position: relative; min-width: 64px; padding: 6px 10px; border-radius: 10px; background: var(--glass); border: 1px solid var(--glass-line); text-align: center; font-size: 11px; line-height: 1.2; color: var(--text-on-glass); }
+/* Werkzeuge: Papier-Etiketten mit Lochung, gesperrt gestrichelt */
+.tool { position: relative; min-width: 64px; padding: 6px 10px 7px 18px; border-radius: var(--r-paper); background: rgba(251,243,220,.94); border: 2px solid var(--ink); text-align: center; font-size: 11px; line-height: 1.2; color: var(--ink); box-shadow: var(--sh-lie); }
+.tool::before, #toy-prompt::before { content: ""; position: absolute; left: 5px; top: 50%; width: 7px; height: 7px; margin-top: -4px; border-radius: 50%; background: var(--ink-soft); box-shadow: 0 0 0 2px var(--paper-line); }
 .tool b { display: block; font-family: var(--font-display); font-size: 13px; font-weight: 400; }
-.tool.locked { opacity: 0.35; filter: grayscale(1); }
-.tool.ready { border-color: var(--mint); }
-.tool.on { border-color: var(--pencil); box-shadow: 0 0 10px rgba(245,184,46,0.5); }
-.tool.stall { animation: stallblink 0.25s steps(2) infinite; border-color: var(--eraser); }
-@keyframes stallblink { 50% { background: rgba(232,106,106,0.7); } }
-.tool .cdbar { position: absolute; left: 6px; right: 6px; bottom: 3px; height: 3px; border-radius: 2px; background: rgba(255,255,255,0.15); overflow: hidden; }
-.tool .cdbar i { display: block; height: 100%; width: 100%; background: var(--pencil); transform-origin: left; }
+.tool.locked { border-style: dashed; border-color: var(--ink-soft); background: rgba(239,227,192,.82); color: var(--ink-soft); box-shadow: none; }
+.tool.ready { border-color: var(--mint-text); }
+.tool.on { background: var(--pencil); }
+.tool.stall { animation: stallblink 0.25s steps(2) infinite; border-color: var(--eraser-text); }
+@keyframes stallblink { 50% { background: #e86a6a; } }
+.tool .cdbar { position: absolute; left: 6px; right: 6px; bottom: 3px; height: 3px; border-radius: 2px; background: rgba(29,26,23,0.18); overflow: hidden; }
+.tool .cdbar i { display: block; height: 100%; width: 100%; background: var(--pencil-text); transform-origin: left; }
 #crosshair.hookok::before, #crosshair.hookok::after { background: #7dff9b; }
 #goal-marker { position: absolute; left: 0; top: 0; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 2px; transform: translate(-50%, -50%); font-size: 12px; font-weight: 700; text-shadow: 0 1px 2px #000; color: var(--pencil); }
 #goal-marker i { width: 14px; height: 14px; background: var(--pencil); border: 2px solid var(--ink); transform: rotate(45deg); box-shadow: 0 0 8px rgba(245,184,46,0.8); }
@@ -419,17 +448,22 @@ body {
 
 /* Spielsachen: Funkenstaub, Hinweis, Feder, Boss */
 #staub-line { margin-top: 2px; font-size: 12px; transition: color 0.2s; }
-#staub-line.pulse { color: var(--pencil); }
-#toy-prompt { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(70px + env(safe-area-inset-bottom, 0px)); padding: 6px 14px; font-weight: 700; font-size: 14px; background: var(--glass); border: 1px solid var(--glass-line); border-radius: 10px; white-space: nowrap; }
-#toy-energy { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--glass-line); }
-#toy-bar, #boss-track { height: 9px; border-radius: 5px; background: rgba(255,255,255,0.12); overflow: hidden; margin-top: 4px; }
+#staub-line.pulse { color: var(--pencil-text); }
+#toy-prompt { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(70px + env(safe-area-inset-bottom, 0px)); padding: 6px 14px 6px 20px; font-weight: 700; font-size: 14px; background: rgba(251,243,220,.95); color: var(--ink); border: 2px solid var(--ink); border-radius: var(--r-paper); box-shadow: var(--sh-lie); white-space: nowrap; }
+#toy-energy { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--paper-line); }
 #toy-fill { height: 100%; width: 100%; background: linear-gradient(90deg, var(--mint), var(--pencil)); transition: width 0.2s; }
 #toy-energy.low #toy-fill { animation: stallblink 0.5s steps(2) infinite; }
-#toy-energy.low .hud-label { color: var(--eraser); }
+#toy-energy.low .hud-label { color: var(--eraser-text); }
 #boss-bar { left: 50%; transform: translateX(-50%); top: 12px; width: min(320px, 56vw); text-align: center; }
 #boss-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #c0473d, var(--eraser)); transition: width 0.15s; }
 #goal-list li.sub { padding-left: 12px; font-size: 12px; }
 #t-toy { right: calc(202px + env(safe-area-inset-right, 0px)); bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
+
+/* Schmale Fenster am Rechner: Werkzeuge über die Leisten unten setzen */
+@media (pointer: fine) and (max-width: 720px) {
+  #tools { bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
+  #toy-prompt { bottom: calc(158px + env(safe-area-inset-bottom, 0px)); }
+}
 
 /* Touch-Steuerung */
 #touch { position: fixed; inset: 0; pointer-events: none; }
@@ -451,6 +485,7 @@ body {
 @media (max-width: 640px) {
   .note { padding: 22px 18px 18px; }
   .controls-list { font-size: 13px; }
+  #hud-tl { max-width: calc(50vw - 40px); }
   #hud-bl { width: 44vw; }
   #t-toy { bottom: calc(114px + env(safe-area-inset-bottom, 0px)); }
   .hud-box { padding: 6px 9px; }
@@ -476,8 +511,13 @@ body {
   #boss-bar { left: auto; right: calc(12px + env(safe-area-inset-right, 0px)); transform: none; top: calc(84px + env(safe-area-inset-top, 0px)); width: min(160px, 42vw); }
   #toy-prompt { left: max(12px, env(safe-area-inset-left, 0px)); transform: none; bottom: calc(190px + env(safe-area-inset-bottom, 0px)); white-space: normal; max-width: min(180px, calc(100vw - 240px)); font-size: 12px; }
 }
+@media (max-width: 360px) {
+  .pause-grid .btn { font-size: var(--fs-s); padding: 8px 4px; }
+}
 /* Schmale Handys hochkant (320 px): Zielbox bleibt kompakt, Hinweis-Toast rutscht darunter */
 @media (pointer: coarse) and (max-width: 400px) and (min-height: 501px) {
+  #toy-prompt { padding: 6px 8px; }
+  #toy-prompt::before { display: none; }
   #wave-line, #scale-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #goal-list li.sub { display: none; }
   #toast { top: max(24%, calc(152px + env(safe-area-inset-top, 0px))); }
@@ -485,6 +525,7 @@ body {
 }
 @media (pointer: coarse) and (max-height: 500px) {
   #toast { left: auto; right: calc(130px + env(safe-area-inset-right, 0px)); top: calc(10px + env(safe-area-inset-top, 0px)); transform: none; width: min(270px, 34vw); font-size: 15px; }
+  #toast::before { display: none; }
   #toast small { font-size: 11px; margin-top: 2px; }
   #t-glide { right: calc(202px + env(safe-area-inset-right, 0px)); bottom: calc(168px + env(safe-area-inset-bottom, 0px)); }
   #toy-prompt { bottom: calc(112px + env(safe-area-inset-bottom, 0px)); max-width: 36vw; }
@@ -2196,59 +2237,94 @@ const gun = new THREE.Group();
 const GUN_Z = -0.0095;
 
 // ---------------- Gegner ----------------
+// Fusselkörper: glatt und knubbelig. Die Beule hängt nur von der Richtung ab, so bleiben die (doppelten) Eckpunkte zusammen.
 const fuzzGeo = (() => {
-  const g = new THREE.IcosahedronGeometry(1, 3);
-  const p = g.attributes.position;
-  const r = seeded(9);
-  for (let i = 0; i < p.count; i++) { const s = 0.85 + r() * 0.3; p.setXYZ(i, p.getX(i) * s, p.getY(i) * s, p.getZ(i) * s); }
-  g.computeVertexNormals();
+  const g = new THREE.IcosahedronGeometry(1, 4);
+  const p = g.attributes.position, n = g.attributes.normal, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).normalize();
+    n.setXYZ(i, v.x, v.y, v.z);
+    v.multiplyScalar(1 + 0.07 * Math.sin(v.x * 7 + 1) * Math.sin(v.y * 6 + 2) + 0.05 * Math.sin(v.z * 9 + v.x * 4));
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
   return g;
 })();
+// Haarkleid: 220 dreiseitige Spitzbüschel, Vertexfarbe vom dunklen Fuß zur hellen Spitze; Normalen nach außen für weiches Licht
 const hairGeo = (() => {
-  const pts = []; const r = seeded(13);
-  for (let i = 0; i < 160; i++) {
-    const d = new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize();
-    pts.push(d.clone().multiplyScalar(0.8), d.clone().multiplyScalar(1.25 + r() * 0.35).add(new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(0.3)));
+  const r = seeded(13), pos = [], nor = [], col = [];
+  const c0 = new THREE.Color('#5b5365'), c1 = new THREE.Color('#d9d2e2');
+  const d = new THREE.Vector3(), u = new THREE.Vector3(), w = new THREE.Vector3(), tip = new THREE.Vector3();
+  for (let i = 0; i < 220; i++) {
+    d.set(r() - 0.5, r() - 0.5, r() - 0.5).normalize();
+    if (d.z < -0.72 && d.y > -0.1 && Math.abs(d.x) < 0.65) d.z = -d.z;   // Gesicht frei lassen
+    u.set(d.y, d.z, d.x).cross(d).normalize(); w.crossVectors(d, u);
+    tip.set(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(0.62).addScaledVector(d, 0.9 + 0.45 + r() * 0.35);
+    tip.y -= 0.14;   // leicht hängend, wirkt weicher als Stacheln
+    const base = [0, 1, 2].map(k => new THREE.Vector3().addScaledVector(d, 0.9).addScaledVector(u, 0.06 * Math.cos(k * 2.094)).addScaledVector(w, 0.06 * Math.sin(k * 2.094)));
+    for (let k = 0; k < 3; k++) for (const [v, c] of [[base[k], c0], [base[(k + 1) % 3], c0], [tip, c1]]) { pos.push(v.x, v.y, v.z); nor.push(d.x, d.y, d.z); col.push(c.r, c.g, c.b); }
   }
-  return new THREE.BufferGeometry().setFromPoints(pts);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
 })();
-// Geometrien und die schwarzen Pupillen sind für alle Gegner gemeinsam; Materialien mit Treffer-Blitz hat jeder Gegner selbst.
-const eyeGeo = new THREE.SphereGeometry(0.28, 12, 8);
-const pupilGeo = new THREE.SphereGeometry(0.13, 8, 6);
-const eyeBlack = new THREE.MeshBasicMaterial({ color: 0x111111 });
-const mitesBodyGeo = new THREE.SphereGeometry(1, 16, 12);
-const miteLegsGeo = (() => {
-  const pts = [];
-  for (let s = -1; s <= 1; s += 2) for (let i = 0; i < 4; i++) {
-    const z = -0.6 + i * 0.4;
-    pts.push(new THREE.Vector3(s * 0.6, 0, z), new THREE.Vector3(s * 1.3, 0.3, z * 1.2), new THREE.Vector3(s * 1.3, 0.3, z * 1.2), new THREE.Vector3(s * 1.7, -0.9, z * 1.4));
+const hairMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide });
+// Geometrien, Haar-, Bein- und Pupillen-Material sind für alle Gegner gemeinsam; Materialien mit Treffer-Blitz hat jeder Gegner selbst.
+// Augen: beide Augäpfel ein Mesh; Pupillen, Glanzpunkte und Lider ein zweites (Vertexfarben).
+const eyeAt = (geo, s) => geo.translate(s * 0.33, 0.35, -0.82);
+const eyesGeo = mergeGeometries([-1, 1].map(s => eyeAt(new THREE.SphereGeometry(0.28, 12, 8), s)));
+const faceGeos = {};
+for (const [kind, lidColor, roll, pitch, lid] of [['fussel', '#776c86', 0, -0.35, 0.36], ['milbe', '#4a1512', 0.6, -0.4, 0.29]]) {   // Schlupflid / Zornlid
+  const parts = [];
+  for (const s of [-1, 1]) {
+    parts.push(tint(eyeAt(new THREE.SphereGeometry(0.13, 10, 8).translate(-s * 0.015, -0.02, -0.19), s), '#141012'));
+    parts.push(tint(eyeAt(new THREE.SphereGeometry(0.04, 8, 6).translate(0.035 - s * 0.015, 0.035, -0.315), s), '#ffffff'));
+    parts.push(tint(eyeAt(new THREE.SphereGeometry(0.305, 14, 6, 0, Math.PI * 2, 0, Math.PI * lid).rotateX(pitch).rotateZ(s * roll), s), lidColor));
   }
-  return new THREE.BufferGeometry().setFromPoints(pts);
+  faceGeos[kind] = mergeGeometries(parts);
+  parts.forEach(g => g.dispose());
+}
+const faceMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, side: THREE.DoubleSide });
+// Milbe: Körper mit Verlauf nach unten dunkler, Beine als dreiseitige Röhren
+const mitesBodyGeo = (() => {
+  const g = new THREE.SphereGeometry(1, 20, 14), p = g.attributes.position, col = [];
+  const top = new THREE.Color('#b5473c'), bot = new THREE.Color('#6e2620'), c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) { c.copy(bot).lerp(top, THREE.MathUtils.smoothstep(p.getY(i), -0.7, 0.5)); col.push(c.r, c.g, c.b); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
+})();
+const miteLegsGeo = (() => {
+  const parts = [], up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion();
+  const seg = (a, b) => {
+    const d = b.clone().sub(a), len = d.length();
+    q.setFromUnitVectors(up, d.normalize());
+    parts.push(new THREE.CylinderGeometry(0.075, 0.09, len + 0.05, 3).applyQuaternion(q).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2));
+  };
+  for (let s = -1; s <= 1; s += 2) for (let i = 0; i < 4; i++) {
+    const z = -0.6 + i * 0.4, a = new THREE.Vector3(s * 0.6, 0, z), b = new THREE.Vector3(s * 1.3, 0.3, z * 1.2), c = new THREE.Vector3(s * 1.7, -0.9, z * 1.4);
+    seg(a, b); seg(b, c);
+  }
+  const g = mergeGeometries(parts);
+  parts.forEach(x => x.dispose());
+  return g;
 })();
 const eyeWhiteProto = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
-const legMat = new THREE.LineBasicMaterial({ color: 0x3a1512 });
-const hairMat = new THREE.LineBasicMaterial({ color: 0xb6aebf });
+const legMat = new THREE.MeshStandardMaterial({ color: 0x3a1512, roughness: 0.5 });
 
 function makeEnemyMesh(kind) {
   const g = new THREE.Group();
   g.userData.ownMaterials = [];
   const own = m => (g.userData.ownMaterials.push(m), m);
   if (kind === 'fussel') {
-    const body = new THREE.Mesh(fuzzGeo, own(new THREE.MeshStandardMaterial({ color: 0xffffff, map: fuzzTex, roughness: 1, flatShading: true })));
-    g.add(body, new THREE.LineSegments(hairGeo, hairMat));
+    const body = new THREE.Mesh(fuzzGeo, own(new THREE.MeshStandardMaterial({ color: 0x9a8fa6, roughness: 1 })));
+    g.add(body, new THREE.Mesh(hairGeo, hairMat));
   } else {
-    const body = new THREE.Mesh(mitesBodyGeo, own(new THREE.MeshStandardMaterial({ color: 0xc0473d, roughness: 0.4 })));
+    const body = new THREE.Mesh(mitesBodyGeo, own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3 })));
     body.scale.set(0.9, 0.7, 1.2);
-    g.add(body, new THREE.LineSegments(miteLegsGeo, legMat));
+    g.add(body, new THREE.Mesh(miteLegsGeo, legMat));
   }
-  const eyeMat = own(eyeWhiteProto.clone());   // eigenes Material, damit nur dieser Gegner blitzt
-  for (const s of [-1, 1]) {
-    const e = new THREE.Mesh(eyeGeo, eyeMat);
-    e.position.set(s * 0.33, 0.35, -0.82);
-    const pu = new THREE.Mesh(pupilGeo, eyeBlack);
-    pu.position.set(0, 0, -0.2); e.add(pu);
-    g.add(e);
-  }
+  g.add(new THREE.Mesh(eyesGeo, own(eyeWhiteProto.clone())), new THREE.Mesh(faceGeos[kind], faceMat));   // eigene Materialien, damit nur dieser Gegner blitzt
   g.userData.flashMats = g.userData.ownMaterials;
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   return g;
@@ -2311,23 +2387,49 @@ function findWalkable(center, minR, maxR, yRange = [-0.8, 0.4], radius = P.radiu
 
 
 // ---------------- Effekte ----------------
+// Leuchtspur: 8 wiederverwendete dreiseitige Stäbe; dazu ein kurzer Mündungsblitz
+const tracerGeo = new THREE.CylinderGeometry(0.000125, 0.000125, 1, 3, 1, true).rotateX(Math.PI / 2);   // Länge 1 längs z
+const tracers = [];
+let tracerNext = 0, muzzleFlash = null;
 function addTracer(from, to) {
-  const g = new THREE.BufferGeometry().setFromPoints([from, to]);
-  const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xfff1b0, transparent: true, opacity: 0.9 }));
-  scene.add(l);
-  effects.push({ obj: l, life: 0.06, max: 0.06, kind: 'fade' });
+  const t = tracers[tracerNext] || (tracers[tracerNext] = new THREE.Mesh(tracerGeo, new THREE.MeshBasicMaterial({ color: 0xfff1b0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
+  tracerNext = (tracerNext + 1) % 8;
+  const old = effects.findIndex(f => f.obj === t);
+  if (old >= 0) effects.splice(old, 1);
+  t.position.copy(from).add(to).multiplyScalar(0.5); t.lookAt(to); t.scale.set(1, 1, from.distanceTo(to));
+  scene.add(t);
+  effects.push({ obj: t, life: 0.09, max: 0.09, kind: 'tracer', from: from.clone(), to: to.clone() });
+  muzzleFlash || (muzzleFlash = glowSprite(0xfff1b0, 0.0032));
+  const oldF = effects.findIndex(f => f.obj === muzzleFlash);
+  if (oldF >= 0) effects.splice(oldF, 1);
+  muzzleFlash.position.copy(from);
+  scene.add(muzzleFlash);
+  effects.push({ obj: muzzleFlash, life: 0.04, max: 0.04, kind: 'flash' });
 }
 function addPuff(at, color, n = 14, size = 0.0012, speed = 0.06) {
-  const geo = new THREE.BufferGeometry();
-  const p = new Float32Array(n * 3), v = [];
+  if (GFX.level === 'schnell') n = Math.ceil(n / 2);
+  const geo = new THREE.BufferGeometry(), base = new THREE.Color(color);
+  const p = new Float32Array(n * 3), col = new Float32Array(n * 3), v = [];
   for (let i = 0; i < n; i++) {
     p.set([at.x, at.y, at.z], i * 3);
+    const f = rand(0.88, 1.12);
+    col.set([base.r * f, base.g * f, base.b * f], i * 3);
     v.push(new THREE.Vector3(rand(-1, 1), rand(-0.2, 1.2), rand(-1, 1)).normalize().multiplyScalar(speed * rand(0.4, 1)));
   }
   geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
-  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color, size, transparent: true, opacity: 1 }));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: size * 1.7, map: softDot, vertexColors: true, transparent: true, opacity: 1, depthWrite: false }));
   scene.add(pts);
   effects.push({ obj: pts, life: 0.6, max: 0.6, kind: 'puff', v });
+}
+// Einschlag: kurzer Ring, zur Kamera gedreht, und 6 Funken
+const impactGeo = new THREE.RingGeometry(0.75, 1, 20);
+function addImpact(at, color) {
+  const ring = new THREE.Mesh(impactGeo, new THREE.MeshBasicMaterial({ color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  ring.position.copy(at); ring.quaternion.copy(playCam.quaternion); ring.scale.setScalar(0.0004);
+  scene.add(ring);
+  effects.push({ obj: ring, life: 0.25, max: 0.25, kind: 'ring' });
+  addPuff(at, color, 6, 0.0007, 0.09);
 }
 
 // ---------------- Ton ----------------
@@ -3150,6 +3252,12 @@ function stepEffects(dt) {
     f.life -= dt;
     const k = Math.max(0, f.life / f.max);
     f.obj.material.opacity = k;
+    if (f.kind === 'tracer') {
+      // Das hintere Ende läuft dem Ziel nach: die Spur wird von der Mündung her kürzer
+      const t = 1 - k, len = f.from.distanceTo(f.to) * Math.max(0.001, 1 - t * t);
+      f.obj.scale.z = len; f.obj.position.copy(f.from).sub(f.to).setLength(len / 2).add(f.to);
+      f.obj.material.opacity = 0.9 * Math.sqrt(k);
+    } else if (f.kind === 'ring') f.obj.scale.setScalar(0.0004 + 0.0022 * (1 - k));
     if (f.kind === 'puff') {
       const p = f.obj.geometry.attributes.position;
       for (let i = 0; i < f.v.length; i++) {
@@ -3158,7 +3266,11 @@ function stepEffects(dt) {
       }
       p.needsUpdate = true;
     }
-    if (f.life <= 0) { scene.remove(f.obj); f.obj.geometry.dispose(); f.obj.material.dispose(); effects.splice(effects.indexOf(f), 1); }
+    if (f.life <= 0) {
+      scene.remove(f.obj); effects.splice(effects.indexOf(f), 1);
+      if (f.kind === 'ring') f.obj.material.dispose();
+      else if (f.kind !== 'tracer' && f.kind !== 'flash') { f.obj.geometry.dispose(); f.obj.material.dispose(); }   // gepoolte Spuren und der Blitz bleiben
+    }
   }
 }
 
@@ -3445,17 +3557,17 @@ function tryFire() {
     target.hp--; target.flash = 0.12; sfx.hit(); target.alarm = 6;
     target.vel.x += dir.x * 0.15; target.vel.z += dir.z * 0.15; target.vel.y += 0.25; target.onGround = false;
     hitMark();
-    addPuff(end, target.kind === 'fussel' ? 0xcfc8d6 : 0xe86a6a, 8, 0.0008, 0.04);
+    addImpact(end, target.kind === 'fussel' ? 0xcfc8d6 : 0xe86a6a);
     if (target.hp <= 0) killEnemy(target, 'spieler');
   } else if (toy) {
-    hitMark(); addPuff(end, 0x7fd87f, 8, 0.0008, 0.04);
+    hitMark(); addImpact(end, 0x7fd87f);
     damageBoss(toy, 1);
   } else if (nest) {
     sfx.hit(); hitMark();
-    addPuff(end, 0xcfc8d6, 8, 0.0008, 0.04);
+    addImpact(end, 0xcfc8d6);
     damageNest(nest, 1);
   } else if (res.wall) {
-    addPuff(end, 0xfff1b0, 6, 0.0006, 0.03);
+    addImpact(end, 0xfff1b0);
   }
 }
 
@@ -3556,21 +3668,24 @@ function glowSprite(color, size, opacity = 1) {
   s.scale.setScalar(size);
   return s;
 }
-const octaGeo = new THREE.OctahedronGeometry(0.0028);
+const octaGeo = new THREE.OctahedronGeometry(0.0028).scale(1, 1.5, 1);   // gestreckter Kristall
+const poolGeo = new THREE.PlaneGeometry(0.018, 0.018).rotateX(-Math.PI / 2);
 const earGeo = new THREE.SphereGeometry(0.0022, 12, 8), ringGeoSm = new THREE.TorusGeometry(0.0032, 0.0006, 6, 16);
 function makeObjectiveMesh(o) {
   const g = new THREE.Group();
   g.userData.parts = {};
   const p = g.userData.parts;
   if (o.type === 'splitter') {
-    p.core = new THREE.Mesh(octaGeo, new THREE.MeshStandardMaterial({ color: 0xffd35a, emissive: 0xffa820, emissiveIntensity: 1.8, roughness: 0.2, metalness: 0.3, flatShading: true }));
+    p.core = new THREE.Mesh(octaGeo, new THREE.MeshStandardMaterial({ color: 0xffd35a, emissive: 0xffa820, emissiveIntensity: 0.6, roughness: 0.12, metalness: 0.6, flatShading: true }));
     p.glow = glowSprite(0xffc34a, 0.016);
-    g.add(p.core, p.glow);
+    p.pool = new THREE.Mesh(poolGeo, new THREE.MeshBasicMaterial({ map: softDot, color: 0xffb428, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }));
+    p.pool.position.y = -0.0062;   // 0,3 mm über der Fläche
+    g.add(p.core, p.glow, p.pool);
     g.position.set(o.pos.x, o.pos.y + 0.0065, o.pos.z);
   } else if (o.type === 'nest') {
-    p.mat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: fuzzTex, roughness: 1, flatShading: true, emissive: 0x000000 });
+    p.mat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: fuzzTex, roughness: 1, emissive: 0x000000 });
     p.core = new THREE.Mesh(fuzzGeo, p.mat); p.core.scale.setScalar(0.012); p.core.castShadow = true;
-    const hairs = new THREE.LineSegments(hairGeo, hairMat); hairs.scale.setScalar(0.012);
+    const hairs = new THREE.Mesh(hairGeo, hairMat); hairs.scale.setScalar(0.012);
     p.glow = glowSprite(0xc04050, 0.05, 0.35);
     g.add(p.core, hairs, p.glow);
     p.hairs = hairs;
@@ -3764,6 +3879,7 @@ function stepObjectives(dt) {
     if (o.type === 'splitter') {
       p.core.rotation.y += dt * 2.2; p.core.rotation.x = 0.4;
       m.position.y = o.pos.y + 0.0065 + Math.sin(t * 2 + o.pos.x * 7) * 0.0006;
+      p.pool.position.y = o.pos.y + 0.0003 - m.position.y;   // die Pfütze bleibt liegen, während der Kristall schwebt
       p.glow.material.opacity = 0.65 + 0.35 * Math.sin(t * 9 + o.pos.z * 13) * Math.sin(t * 5.3 + o.pos.x * 3);
     } else if (o.type === 'nest') {
       const k = 1 + 0.08 * Math.sin(t * 5 + o.pos.x * 3);
@@ -4219,29 +4335,58 @@ let avatarLook = sanitizeLook(lsGet('winzling.avatar'));
 const CM = 0.01;
 const figGeoCache = {};
 const gcache = (k, f) => figGeoCache[k] || (figGeoCache[k] = f());
-const gCap = (r, len) => gcache(`cap${r}_${len}`, () => new THREE.CapsuleGeometry(r * CM, len * CM, 2, 8));
-const gSph = (r, w = 12, h = 8) => gcache(`sph${r}_${w}_${h}`, () => new THREE.SphereGeometry(r * CM, w, h));
+// Kapsel als Drehkörper: 4 Kappen-, 12 Umfangssegmente (CapsuleGeometry unterteilt auch die Geraden und kostet doppelt so viele Dreiecke)
+const gCap = (r, len) => gcache(`kap${r}_${len}`, () => {
+  const pts = [];
+  for (let i = 0; i <= 8; i++) { const a = (i <= 4 ? i - 4 : i - 4) * Math.PI / 8, y = (i <= 4 ? -len / 2 : len / 2); pts.push(new THREE.Vector2(Math.cos(a) * r * CM, (y + Math.sin(a) * r) * CM)); if (i === 4) pts.push(new THREE.Vector2(r * CM, len / 2 * CM)); }
+  return new THREE.LatheGeometry(pts, 12);
+});
+const gSph = (r, w = 16, h = 10) => gcache(`sph${r}_${w}_${h}`, () => new THREE.SphereGeometry(r * CM, w, h));
 const gCyl = (r0, r1, len, seg = 8, open = false) => gcache(`cyl${r0}_${r1}_${len}_${seg}_${open}`, () => new THREE.CylinderGeometry(r0 * CM, r1 * CM, len * CM, seg, 1, open));
 const gLathe = (key, pts, seg = 12) => gcache('lathe' + key, () => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0] * CM, p[1] * CM)), seg));
 const fmesh = (g, m, x = 0, y = 0, z = 0, parent = null) => { const o = new THREE.Mesh(g, m); o.position.set(x * CM, y * CM, z * CM); o.castShadow = true; if (parent) parent.add(o); return o; };
 const fjoint = (parent, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x * CM, y * CM, z * CM); parent.add(g); return g; };
 const fmat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, metalness: 0, ...o });
 
-// Nadelschleuder (Modell in Metern, wie die Ego-Waffe)
+// Nadelschleuder (Modell in Metern, wie die Ego-Waffe): Wäscheklammer mit Nähnadel als Lauf, Griff ein Bleistiftstummel.
+// Zwei Meshes (Holz, Metall), Farben als Vertexfarben; die Geometrien teilen sich Ego-Waffe und Figuren.
+var slingGeos;   // var: die Ego-Waffe ruft makeSling() schon weiter oben auf
+function makeSlingGeos() {
+  const holz = [], metall = [];
+  const put = (list, geo, hex, x, y, z, rx = 0, ry = 0, rz = 0) => {
+    const g = tint(geo, hex);
+    g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1)));
+    list.push(g);
+  };
+  const rod = (r0, r1, len, seg = 8) => new THREE.CylinderGeometry(r0, r1, len, seg).rotateX(-Math.PI / 2);   // liegt längs z, r0 vorn
+  // Klammerschenkel: vorn klemmen sie die Nadel, hinten spreizen sie sich
+  put(holz, roundBox(0.002, 0.0011, 0.0075, 0.0003), '#d9b98a', 0, 0.00132, 0.0006, -0.06);
+  put(holz, roundBox(0.002, 0.0011, 0.0075, 0.0003), '#c9a572', 0, -0.00032, 0.0006, 0.06);
+  // rotes Gummiband um beide Schenkel
+  put(holz, roundBox(0.0024, 0.003, 0.0007, 0.0003), '#c94f3f', 0, 0.0005, -0.0019);
+  put(holz, roundBox(0.0024, 0.0031, 0.0004, 0.0002), '#a93d31', 0, 0.0005, -0.0011);
+  // Griff: Bleistiftstummel (Sechskant) mit Zwinge und Radiergummi
+  const G = -0.3, gy = y => [0, y, 0.0022 + (y + 0.0024) * G];
+  put(holz, new THREE.CylinderGeometry(0.0008, 0.0008, 0.0044, 6), '#f5b82e', ...gy(-0.0025), G);
+  put(metall, new THREE.CylinderGeometry(0.00086, 0.00086, 0.0007, 10), '#b8bcc2', ...gy(-0.005), G);
+  put(holz, new THREE.CylinderGeometry(0.0008, 0.00072, 0.0008, 10), '#e86a6a', ...gy(-0.00571), G);
+  // Nähnadel: Spitze an der Mündung (0, 0.0005, -0.0085), Öhr hinten
+  put(metall, rod(0.00023, 0.00023, 0.0046), '#ffffff', 0, 0.0005, -0.0051);
+  put(metall, rod(0.00001, 0.00023, 0.0011), '#ffffff', 0, 0.0005, -0.00795);
+  put(metall, new THREE.TorusGeometry(0.0003, 0.0001, 5, 10).scale(1, 1.6, 1).rotateY(Math.PI / 2), '#e8ecf2', 0, 0.0005, -0.003, Math.PI / 2);
+  // Drahtfeder zwischen den Schenkeln, seitlich sichtbar
+  for (const x of [-0.00115, 0.00115]) put(metall, new THREE.TorusGeometry(0.0006, 0.00012, 5, 12), '#9aa0a8', x, 0.0005, 0.0006, 0, Math.PI / 2);
+  put(metall, rod(0.00012, 0.00012, 0.0036, 5), '#9aa0a8', 0.00115, 0.0011, 0.0022, -0.06);
+  // Büroklammer als Kimme
+  const clip = new THREE.CatmullRomCurve3([[-0.0006, 0, 0.0009], [-0.0006, 0.0009, 0], [0, 0.00055, 0], [0.0006, 0.0009, 0], [0.0006, 0, 0.0009]].map(v => new THREE.Vector3(...v)), false, 'catmullrom', 0.2);
+  put(metall, new THREE.TubeGeometry(clip, 20, 0.00011, 5), '#c4c9d0', 0, 0.0018, 0.0026);
+  const merge = list => { const g = mergeGeometries(list, false); list.forEach(x => x.dispose()); return g; };
+  return [merge(holz), merge(metall)];
+}
 function makeSling() {
+  slingGeos || (slingGeos = makeSlingGeos());
   const g = new THREE.Group();
-  const orange = new THREE.MeshStandardMaterial({ color: 0xf5b82e, roughness: 0.45 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x2b2622, roughness: 0.5, metalness: 0.3 });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.0022, 0.0026, 0.008), dark);
-  const rail = new THREE.Mesh(new THREE.BoxGeometry(0.0008, 0.0004, 0.006), orange); rail.position.set(0, 0.0015, -0.0003);
-  const band = new THREE.Mesh(new THREE.BoxGeometry(0.0024, 0.0028, 0.0008), orange); band.position.set(0, 0, -0.0025);
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.0005, 0.0006, 0.005, 10), dark); barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 0.0005, -0.006);
-  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.0016, 0.004, 0.002), dark); grip.position.set(0, -0.0024, 0.0022); grip.rotation.x = -0.3;
-  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.0004, 8, 6), new THREE.MeshBasicMaterial({ color: 0xf5b82e })); tip.position.set(0, 0.0005, -0.0085);
-  g.add(body, rail, band, barrel, grip, tip);
-  tip.material = orange;   // winziger Punkt: gleiches Material wie die Schiene, damit alles in zwei Meshes passt
-  g.updateMatrixWorld(true);
-  mergeInto(g, [body, barrel, grip]); mergeInto(g, [rail, band, tip]);
+  g.add(new THREE.Mesh(slingGeos[0], MATK.holz), new THREE.Mesh(slingGeos[1], MATK.metall));
   return g;
 }
 
@@ -4327,8 +4472,8 @@ function buildFigure(opts = {}) {
   const neck = fjoint(chest, 0, 0.22, 0);
   fmesh(gCyl(0.075, 0.085, 0.14, 8), m.skin, 0, 0.0, 0, neck);
   const headS = fjoint(neck, 0, 0.30, 0);          // Kopf-Gruppe (Skalierung normal/groß)
-  const headMeshes = [fmesh(gSph(0.28, 16, 12), m.skin, 0, 0, 0, headS)];
-  for (const s of [-1, 1]) headMeshes.push(fmesh(gSph(0.06, 8, 6), m.skin, s * 0.285, -0.01, 0.01, headS));
+  const headMeshes = [fmesh(gSph(0.28, 16, 10), m.skin, 0, 0, 0, headS)];
+  for (const s of [-1, 1]) headMeshes.push(fmesh(gSph(0.06, 10, 8), m.skin, s * 0.285, -0.01, 0.01, headS));
   const faceGeo = gcache('face', () => new THREE.SphereGeometry(0.2845 * CM, 14, 8, Math.PI * 1.5 - 0.95, 1.9, Math.PI / 2 - 0.75, 1.5));
   const face = new THREE.Mesh(faceGeo, m.face); face.renderOrder = 2; headS.add(face);
   // Brille
@@ -4346,39 +4491,42 @@ function buildFigure(opts = {}) {
   const braid = fjoint(hairG.zopf, 0, 0.0, 0.27);
   { const curve = new THREE.CatmullRomCurve3([[0, 0.02, 0], [0, -0.1, 0.05], [0.01, -0.24, 0.07], [0, -0.38, 0.06], [0, -0.5, 0.04]].map(p => new THREE.Vector3(p[0] * CM, p[1] * CM, p[2] * CM)));
     fmesh(gcache('braid', () => new THREE.TubeGeometry(curve, 10, 0.055 * CM, 6)), m.hair, 0, 0, 0, braid);
-    fmesh(gSph(0.075, 8, 6), m.hair, 0, -0.5, 0.04, braid); }
+    fmesh(gSph(0.075, 10, 8), m.hair, 0, -0.5, 0.04, braid); }
   hairG.locken = fjoint(headS);
-  for (const [x, y, z, r] of [[0, 0.3, 0.0, 0.13], [-0.17, 0.25, -0.02, 0.12], [0.17, 0.25, -0.02, 0.12], [-0.25, 0.13, 0.05, 0.11], [0.25, 0.13, 0.05, 0.11], [0, 0.22, 0.2, 0.13], [0, 0.1, 0.27, 0.12]]) fmesh(gSph(r, 8, 6), m.hair, x, y, z, hairG.locken);
+  for (const [x, y, z, r] of [[0, 0.3, 0.0, 0.13], [-0.17, 0.25, -0.02, 0.12], [0.17, 0.25, -0.02, 0.12], [-0.25, 0.13, 0.05, 0.11], [0.25, 0.13, 0.05, 0.11], [0, 0.22, 0.2, 0.13], [0, 0.1, 0.27, 0.12]]) fmesh(gSph(r, 9, 6), m.hair, x, y, z, hairG.locken);
   hairG.pilz = fjoint(headS); fmesh(gLathe('pilz', [[0.01, 0.325], [0.14, 0.315], [0.25, 0.27], [0.31, 0.19], [0.325, 0.11]], 14), m.hair, 0, 0, 0, hairG.pilz);
   hairG.muetze = fjoint(headS); fmesh(gLathe('muetze', [[0.01, 0.37], [0.17, 0.36], [0.27, 0.3], [0.315, 0.2], [0.32, 0.13]], 14), m.hair, 0, 0, 0, hairG.muetze);
   fmesh(gcache('torusM', () => new THREE.TorusGeometry(0.32 * CM, 0.045 * CM, 6, 16)), m.hair, 0, 0.15, 0, hairG.muetze).rotation.x = Math.PI / 2;
-  fmesh(gSph(0.1, 8, 6), m.hair, 0, 0.4, 0, hairG.muetze);
+  fmesh(gSph(0.1, 12, 8), m.hair, 0, 0.4, 0, hairG.muetze);
   // Arme
   const arm = (s) => {
     const sh = fjoint(chest, s * 0.34, 0.16, 0);
-    fmesh(gSph(0.105, 8, 6), m.top, 0, 0, 0, sh);                         // 0: Schultermuffe
-    const up = fmesh(gCap(0.09, 0.12), m.skin, 0, -0.14, 0, sh);
-    const sleeveS = fmesh(gCyl(0.1, 0.105, 0.2, 8), m.top, 0, -0.1, 0, sh);
+    fmesh(gSph(0.11, 10, 6), m.top, 0, 0, 0, sh);                         // 0: Schultermuffe
+    const up = fmesh(gCap(0.09, 0.16), m.skin, 0, -0.14, 0, sh);
+    const sleeveS = fmesh(gCyl(0.1, 0.103, 0.2, 12), m.top, 0, -0.1, 0, sh);
     const el = fjoint(sh, 0, -0.28, 0);
-    const fore = fmesh(gCap(0.08, 0.1), m.skin, 0, -0.12, 0, el);
-    const sleeveL = fmesh(gCyl(0.1, 0.09, 0.22, 8), m.top, 0, -0.1, 0, el);
+    const fore = fmesh(gCap(0.085, 0.14), m.skin, 0, -0.1, 0, el);
+    const elbow = fmesh(gSph(0.09, 10, 6), m.skin, 0, 0, 0, el);          // Gelenkkugel, wird mit dem Unterarm verschmolzen
+    const sleeveL = fmesh(gCyl(0.098, 0.09, 0.22, 12), m.top, 0, -0.1, 0, el);
     const hand = fjoint(el, 0, -0.26, 0);
-    fmesh(gSph(0.115, 8, 6), m.skin, 0, -0.08, 0, hand);
+    fmesh(gSph(0.115, 10, 6), m.skin, 0, -0.08, 0, hand);
     fmesh(gSph(0.05, 6, 4), m.skin, s * -0.09, -0.07, -0.07, hand);
-    return { sh, up, sleeveS, el, fore, sleeveL, hand, cap: sh.children[0] };
+    return { sh, up, sleeveS, el, fore, elbow, sleeveL, hand, cap: sh.children[0] };
   };
   const aL = arm(-1), aR = arm(1);
   // Beine
   const leg = (s) => {
     const l = fjoint(hips, s * 0.14, 0, 0);
-    const thigh = fmesh(gCap(0.115, 0.17), m.bottom, 0, -0.2, 0, l);
-    const balloon = fmesh(gSph(0.19, 10, 8), m.bottom, 0, -0.2, 0, l); balloon.scale.set(1, 0.85, 1); balloon.visible = false;
+    const thigh = fmesh(gCap(0.115, 0.22), m.bottom, 0, -0.19, 0, l);
+    const balloon = fmesh(gSph(0.19, 12, 8), m.bottom, 0, -0.2, 0, l); balloon.scale.set(1, 0.85, 1); balloon.visible = false;
     const kn = fjoint(l, 0, -0.4, 0);
-    const shin = fmesh(gCap(0.095, 0.13), m.bottom, 0, -0.16, 0, kn);
+    const shinC = fmesh(gCap(0.1, 0.19), m.bottom, 0, -0.135, 0, kn);
+    const knee = fmesh(gSph(0.105, 12, 6), m.bottom, 0, 0, 0, kn);
+    const shin = mergeInto(kn, [shinC, knee]);
     const ank = fjoint(kn, 0, -0.32, 0);
-    const foot = fmesh(gSph(0.1, 10, 6), m.shoe, 0, -0.03, -0.05, ank); foot.scale.set(1.12, 0.55, 1.85);
-    const shaft = fmesh(gCyl(0.108, 0.11, 0.17, 8), m.shoe, 0, 0.0, 0, ank);
-    const sole = fmesh(gcache('sole', () => new THREE.BoxGeometry(0.235 * CM, 0.035 * CM, 0.4 * CM)), m.sole, 0, -0.082, -0.06, ank);
+    const foot = fmesh(gSph(0.1, 12, 8), m.shoe, 0, -0.03, -0.05, ank); foot.scale.set(1.12, 0.55, 1.85);
+    const shaft = fmesh(gCyl(0.108, 0.11, 0.17, 12), m.shoe, 0, 0.0, 0, ank);
+    const sole = fmesh(gSph(0.102, 10, 4), m.sole, 0, -0.07, -0.052, ank); sole.scale.set(1.18, 0.24, 1.9);
     return { l, thigh, balloon, kn, shin, ank, foot, shaft, sole };
   };
   const lL = leg(-1), lR = leg(1);
@@ -4427,9 +4575,16 @@ function buildFigure(opts = {}) {
   root.updateMatrixWorld(true);
   mergeInto(headS, headMeshes);
   for (const a of [aL, aR]) {
-    const skinParts = [a.fore, ...a.hand.children.filter(o => o.isMesh)];
+    const skinParts = [a.fore, a.elbow, ...a.hand.children.filter(o => o.isMesh)];
     a.fore = mergeInto(a.el, skinParts);
     a.cap = a.sleeveS = mergeInto(a.sh, [a.cap, a.sleeveS]);
+    // Kurz- und Langarm als zwei Geometrien im selben Mesh: lang reicht über den ganzen Oberarm bis um den Ellbogen
+    a.sleeveGeoS = a.cap.geometry;
+    a.sleeveGeoL = gcache('sleeveLong', () => mergeGeometries([
+      new THREE.SphereGeometry(0.11 * CM, 10, 6),
+      new THREE.CylinderGeometry(0.1 * CM, 0.098 * CM, 0.28 * CM, 10, 1, true).translate(0, -0.14 * CM, 0),
+      new THREE.SphereGeometry(0.099 * CM, 10, 6).translate(0, -0.28 * CM, 0),
+    ]));
   }
   for (const k in hairG) {
     if (k === 'zopf') { const bm = meshesOf(braid); mergeInto(braid, bm); mergeInto(hairG[k], meshesOf(hairG[k]).filter(o => !bm.includes(o) && o.parent !== braid)); }
@@ -4466,7 +4621,8 @@ function applyLook(inst, look) {
   // Oberteil
   const t = o.top, longSleeve = t === 'pulli' || t === 'kapuze';
   for (const a of [j.aL, j.aR]) {
-    a.cap.visible = t !== 'weste'; a.sleeveS.visible = t !== 'weste'; a.sleeveL.visible = longSleeve; a.fore.material = m.skin;
+    a.cap.visible = t !== 'weste'; a.sleeveL.visible = longSleeve; a.fore.material = m.skin;
+    a.cap.geometry = longSleeve ? a.sleeveGeoL : a.sleeveGeoS; a.up.visible = !longSleeve;
   }
   j.collar.visible = t === 'pulli' || t === 'weste'; j.hood.visible = t === 'kapuze'; j.bib.visible = t === 'latz'; for (const s of j.straps) s.visible = t === 'latz';
   // Hose und Schuhe
@@ -4733,12 +4889,13 @@ applyHands(avatarLook);
 const stage = (() => {
   const scene = new THREE.Scene();
   const cam = new THREE.PerspectiveCamera(32, 1, 0.003, 2);
-  scene.add(new THREE.HemisphereLight(0xfff1dc, 0x6a5a4c, 1.25));
-  const key = new THREE.DirectionalLight(0xffffff, 2.6); key.position.set(-0.05, 0.09, -0.08); scene.add(key);
-  const rim = new THREE.DirectionalLight(0xbfd8ff, 1.0); rim.position.set(0.06, 0.04, 0.08); scene.add(rim);
+  const hemi = new THREE.HemisphereLight(0xfff1dc, 0x6a5a4c, 1.25); scene.add(hemi);
+  const key = new THREE.DirectionalLight(0xffd2a0, 2.8); key.position.set(-0.05, 0.09, -0.08); scene.add(key);
+  const rim = new THREE.DirectionalLight(0xbfd8ff, 1.2); rim.position.set(0.06, 0.04, 0.08); scene.add(rim);
   const table = new THREE.Group(); scene.add(table);
   const eraserMat = new THREE.MeshStandardMaterial({ color: 0xe86a6a, roughness: 0.6 });
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.0175, 0.0185, 0.006, 40), eraserMat); base.position.y = 0.003; table.add(base);
+  // Radiergummi-Sockel als Drehkörper mit 1-mm-Fase
+  const base = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.0175, 0], [0.0185, 0.001], [0.0178, 0.005], [0.0168, 0.006], [0, 0.006]].map(p => new THREE.Vector2(p[0], p[1])), 48), eraserMat); table.add(base);
   const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0186, 0.0186, 0.0022, 40), new THREE.MeshStandardMaterial({ color: 0x2f5d73, roughness: 0.6 })); band.position.y = 0.0028; table.add(band);
   const inst = buildFigure({ preview: true });
   inst.root.position.y = 0.006; table.add(inst.root);
@@ -4757,7 +4914,7 @@ const stage = (() => {
   drawRuler(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawRuler);
   const ruler = new THREE.Mesh(new THREE.PlaneGeometry(0.0055, 0.0293), new THREE.MeshBasicMaterial({ map: rtex }));
   ruler.rotation.y = Math.PI; ruler.position.set(0.0245, 0.006 + 0.0293 / 2 - 0.0005, 0.004); scene.add(ruler);
-  return { scene, cam, table, plate: [base, band], blob, inst, ruler, yaw: 0.55, spin: 0, idle: 0, zoom: 0, zoomT: 0, pose: 'idle', mode: '', t: 0, fly: 1, show: false };
+  return { scene, hemi, cam, table, plate: [base, band], blob, inst, ruler, yaw: 0.55, spin: 0, idle: 0, zoom: 0, zoomT: 0, pose: 'idle', mode: '', t: 0, fly: 1, show: false };
 })();
 const stagePose = { kind: 'idle', pitch: 0, mantleK: 0, ride: '', bounce: 0, anchor: null, phaseSpeed: 10, umbOpen: false, hasGlider: true, hasHook: true, hookOut: false };
 function stageStep(dt, mode) {
@@ -4804,6 +4961,9 @@ function stageFrame(dt) {
   } else if (state.mode === 'won') { el = $('win-fig'); mode = 'jubel'; }
   stage.show = !!el && el.getClientRects().length > 0;
   if (!stage.show || document.hidden) return;
+  // Spiegelungen aus dem Zimmer, sobald die Grafikstufe eine Umgebung liefert (dann weniger Himmelslicht)
+  stage.scene.environment = getRoomEnv(); stage.scene.environmentIntensity = 0.6;
+  stage.hemi.intensity = stage.scene.environment ? 0.7 : 1.25;
   stageStep(dt, mode);
   renderStageIn(el);
 }
@@ -5177,11 +5337,12 @@ scene.add(toyGroup);
 function makeToyMesh(id) {
   const g = new THREE.Group();
   const mats = [], parts = {};
-  const mat = (color, glow = null, o = {}) => { const m = new THREE.MeshStandardMaterial({ color, roughness: 0.6, flatShading: true, ...o }); mats.push({ m, base: new THREE.Color(color), glow: glow == null ? null : new THREE.Color(glow) }); return m; };
+  const mat = (color, glow = null, o = {}) => { const m = new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...o }); mats.push({ m, base: new THREE.Color(color), glow: glow == null ? null : new THREE.Color(glow) }); return m; };
   const add = (parent, geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = true; o.receiveShadow = true; parent.add(o); return o; };
-  const sph = (r, ws = 12, hs = 8) => new THREE.SphereGeometry(r, ws, hs);
-  const cyl = (r1, r2, h, n = 10) => new THREE.CylinderGeometry(r1, r2, h, n);
-  const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+  // Kugeln fein, Kisten mit Fase; Maße wie vorher
+  const sph = r => new THREE.SphereGeometry(r, 16, 12);
+  const cyl = (r1, r2, h, n = 10) => new THREE.CylinderGeometry(r1, r2, h, Math.max(n, 12));
+  const box = (w, h, d) => roundBox(w, h, d, 0.003, 2);
   const HP = Math.PI / 2;
   if (id === 'flitz') {
     // roter Keil, vier Räder, Aufziehschlüssel am Heck
