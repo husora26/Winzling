@@ -505,8 +505,13 @@ body {
   #boss-bar { left: auto; right: calc(12px + env(safe-area-inset-right, 0px)); transform: none; top: calc(84px + env(safe-area-inset-top, 0px)); width: min(160px, 42vw); }
   #toy-prompt { left: max(12px, env(safe-area-inset-left, 0px)); transform: none; bottom: calc(190px + env(safe-area-inset-bottom, 0px)); white-space: normal; max-width: min(180px, calc(100vw - 240px)); font-size: 12px; }
 }
+@media (max-width: 360px) {
+  .pause-grid .btn { font-size: var(--fs-s); padding: 8px 4px; }
+}
 /* Schmale Handys hochkant (320 px): Zielbox bleibt kompakt, Hinweis-Toast rutscht darunter */
 @media (pointer: coarse) and (max-width: 400px) and (min-height: 501px) {
+  #toy-prompt { padding: 6px 8px; }
+  #toy-prompt::before { display: none; }
   #wave-line, #scale-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #goal-list li.sub { display: none; }
   #toast { top: max(24%, calc(152px + env(safe-area-inset-top, 0px))); }
@@ -514,6 +519,7 @@ body {
 }
 @media (pointer: coarse) and (max-height: 500px) {
   #toast { left: auto; right: calc(130px + env(safe-area-inset-right, 0px)); top: calc(10px + env(safe-area-inset-top, 0px)); transform: none; width: min(270px, 34vw); font-size: 15px; }
+  #toast::before { display: none; }
   #toast small { font-size: 11px; margin-top: 2px; }
   #t-glide { right: calc(202px + env(safe-area-inset-right, 0px)); bottom: calc(168px + env(safe-area-inset-bottom, 0px)); }
   #toy-prompt { bottom: calc(112px + env(safe-area-inset-bottom, 0px)); max-width: 36vw; }
