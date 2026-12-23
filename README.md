@@ -15,7 +15,8 @@ Winzling ist ein Erkundungsspiel: Du startest im „Lager“ (dem Startpunkt), s
 | W / S am Seil | Einholen / Nachlassen, A D schwingen |
 | V | Ego-Sicht oder Außenansicht (Mausrad zoomt) |
 | Tab | Zielpfeil auf das nächste Ziel wechseln |
-| R | Nachladen |
+| R | Nachladen (leere Magazine laden von selbst) |
+| 1 bis 6 / Q | Waffe wählen / zur letzten Waffe (Mausrad wechselt in der Ego-Sicht) |
 | F | Spielzeug wecken oder einschlafen lassen (am Spielzeug, oder wenn du reitest: absteigen). Auf dem Handy der Knopf „Wecken“ |
 | Esc | Pause (dort: Fortsetzen, Zurück zum Lager, Einstellungen, Hauptmenü) |
 
@@ -33,6 +34,21 @@ Auf dem Handy (die Knöpfe zeigen Symbole, nur die gerade nutzbaren sind sichtba
 | Sicht / Pause | Oben in der Mitte |
 
 **Zielhilfe** (bremst das Fadenkreuz am Gegner und zieht sanft mit), **Auto-Feuer**, **Knopfgröße** und **Linkshänder** stehen in den Einstellungen unter „Steuerung“.
+
+### Waffen und Explosionen
+
+Du startest mit der Nadelschleuder. Die anderen fünf liegen leuchtend im Zimmer (Spezifikation: `docs/SPEC-waffen.md`).
+
+| Taste | Waffe | Verhalten | Magazin / Reserve (max) | Fundort |
+| --- | --- | --- | --- | --- |
+| 1 | Nadelschleuder | genau, Sofort-Treffer | 16 / 48 (96) | von Anfang an |
+| 2 | Gummiband-Schrot | 6 Gummis, halber Meter weit, schubst | 4 / 16 (32) | auf dem Teppich vor dem Start |
+| 3 | Büroklammer-Feuer | Dauerfeuer | 40 / 120 (200) | unter dem Bett |
+| 4 | Murmelwerfer | Murmeln im Bogen, prallen ab und rollen | 6 / 18 (36) | auf dem Bücherstapel |
+| 5 | Knallerbsen | Wurf, platzt beim Aufprall | 3 / 6 (12) | auf dem Stuhl |
+| 6 | Brause-Rakete | große Explosion | 1 / 4 (8) | auf dem Schreibtisch |
+
+**Vorratsdosen** füllen alle gefundenen Waffen auf und sind nach 40 Sekunden wieder da. **Sprengkörper** (Knallbonbons, Brause-Röhrchen, Ballons) platzen, wenn man sie trifft, zünden sich gegenseitig und kommen nach 45 Sekunden zurück. Wände schützen vor Explosionen. Eine Explosion zu deinen Füßen kostet etwas Lebenskraft und wirft dich bis zu 7 cm hoch. Waffen und Reserven werden gespeichert. In eigenen Scans liegen die Fundstücke entlang der Ziele.
 
 ### Lebendige Spielsachen
 
@@ -125,7 +141,7 @@ Hinweis: Das Skript kann auf dem Rechner, auf dem wir es geschrieben haben, nich
 - Alles läuft lokal im Browser. Deine Fotos verlassen dein Gerät nie.
 - Nur die Bibliotheken werden von einem CDN geladen.
 
-- Debug: mit `?debug=1` in der Adresse gibt es `wz.tp(x, y, z)`, `wz.give('hook' | 'glider')` und `wz.objectives` in der Konsole. Für automatische Tests gibt es zusätzlich `window.__winzling`.
+- Debug: mit `?debug=1` in der Adresse gibt es `wz.tp(x, y, z)`, `wz.give('hook' | 'glider')`, `wz.arm()` (alle Waffen, volle Munition) und `wz.objectives` in der Konsole. Für automatische Tests gibt es zusätzlich `window.__winzling`.
 
 ## Lokal starten
 
