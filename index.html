@@ -1,4 +1,5 @@
 <title>Winzling</title>
+<meta name="claude:search" content="Winzling: ein 3D-Erkundungsspiel im Browser. Man ist 2 cm groß in einem Kinderzimmer, klettert auf Möbel, sammelt Glitzersplitter, besiegt Fussel mit sechs Spielzeugwaffen und Explosionen, mit Musik, Geräuschen und Erzählstimme, weckt Spielsachen und gestaltet die eigene Figur. Warmes Miniatur-Licht, Menü und Anzeigen aus Papier und Klebeband.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Caveat:wght@600&family=Rubik:wght@400;500;700&display=swap">
@@ -1211,7 +1212,7 @@ const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 
 // Ersetzt Hemisphären- und Umgebungslicht durch das gebackene Himmels- und Indirektlicht; Sonne und Lampen bleiben echt.
 const LV = {
   ziel: 0.55,                                       // Helligkeit: mittlere Gitterhelligkeit (Albedo×E = Leuchtdichte), auf die die Daten skaliert werden
-  stufe: { schnell: 0.8, schoen: 1, kino: 1.3 },    // Helligkeit je Grafikstufe (das alte Aussehen war auch verschieden hell)
+  stufe: { schnell: 0.7, schoen: 0.95, kino: 1 },    // Helligkeit je Grafikstufe (das alte Aussehen war auch verschieden hell)
   staerke: 1,                                       // Mischung 0..1 (0 = altes Aussehen)
   ao: 0.6,                                          // Faktor auf die AO-Decals bei aktivem Gitter
   spiegel: { voll: 0.8, min: 0.15 },                // Spiegelungen: ab voll·ziel ungedämpft, nie unter min
@@ -2659,8 +2660,9 @@ function addPuff(at, color, n = 14, size = 0.0012, speed = 0.06) {
 }
 // Staubwolke aus dem Bildstreifen (in der Farbe der Punkte) und weniger Punkte; ohne Streifen nur die Punkte wie bisher
 // boden: Höhe der Fläche darunter (weiche Unterkante)
+const staubBoden = new THREE.Vector3();
 function addStaubwolke(at, color, r, n, size, speed, boden, op = 0.85) {
-  if (flipRein('staub', at, r, { color, op, boden })) n = Math.ceil(n * 0.4);
+  if (flipRein('staub', at, r, { color, op, flaeche: boden === undefined ? null : { n: UPN, at: staubBoden.set(0, boden, 0) } })) n = Math.ceil(n * 0.4);
   addPuff(at, color, n, size, speed);
 }
 // Einschlag: Trefferbild (ohne Streifen: kurzer Ring, zur Kamera gedreht) und Funken
@@ -4622,12 +4624,12 @@ void main() {
 // Streifen: linke Hälfte Farbe (vormultipliziert, sRGB), rechte Hälfte Deckung. Kantenlänge eines Bildes = 2 * sicht * Radius.
 const flip = (() => {
   const N = 28;
-  const eintraege = Array.from({ length: N }, () => ({ on: false, neu: false, streifen: null, pos: new THREE.Vector3(), c: new THREE.Color(), age: 0, life: 1, r: 0, op: 1, rot: 0, spiegel: 1, bild: 0, vor: 0, boden: -10, abst: 0 }));
+  const eintraege = Array.from({ length: N }, () => ({ on: false, neu: false, streifen: null, pos: new THREE.Vector3(), c: new THREE.Color(), age: 0, life: 1, r: 0, op: 1, rot: 0, spiegel: 1, bild: 0, vor: 0, n: new THREE.Vector3(), d: -1, abst: 0 }));
   const streifen = {};
   const vertexShader = `#include <common>
 #include <logdepthbuf_pars_vertex>
 uniform vec2 uRaster; uniform float uZelle;
-attribute vec3 iPos; attribute vec4 iA; attribute vec4 iCol; attribute vec3 iB;   // iA: halbe Kante, Drehung, Bild, Spiegelung; iB: zur Kamera, Bodenhöhe, Breite der weichen Kante
+attribute vec3 iPos; attribute vec4 iA; attribute vec4 iCol; attribute vec2 iB; attribute vec4 iE;   // iA: halbe Kante, Drehung, Bild, Spiegelung; iB: zur Kamera, Breite der weichen Kante; iE: Fläche dahinter (Normale, Abstand)
 varying vec2 vUv0; varying vec2 vUv1; varying float vMix; varying vec4 vCol; varying float vHoch;
 vec2 zelle(float n, vec2 q) { float z = floor((n + 0.5) / uRaster.x); return vec2((n - z * uRaster.x + q.x) / uRaster.x * 0.5, 1.0 - (z + 1.0 - q.y) / uRaster.y); }
 void main() {
@@ -4641,7 +4643,7 @@ void main() {
   float n0 = floor(iA.z), letzte = uRaster.x * uRaster.y - 1.0;
   vUv0 = zelle(n0, q); vUv1 = zelle(min(n0 + 1.0, letzte), q); vMix = fract(iA.z);
   vCol = iCol;
-  vHoch = (cameraPosition.y + dot(viewMatrix[1].xyz, mv.xyz) - iB.y) / iB.z;   // Höhe über dem Boden in Kantenbreiten
+  vHoch = (dot(iE.xyz, cameraPosition + mv.xyz * mat3(viewMatrix)) - iE.w) / iB.y;   // Abstand zur Fläche in Kantenbreiten
   gl_Position = projectionMatrix * mv;
   #include <logdepthbuf_vertex>
 }`;
@@ -4657,7 +4659,7 @@ void main() {
   rgb = mix(rgb / 12.92, pow((rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, rgb));
   gl_FragColor = vec4(rgb * vCol.rgb, 1.0);
   #include <colorspace_fragment>
-  gl_FragColor = vec4(gl_FragColor.rgb, a) * (vCol.a * smoothstep(0.0, 1.0, vHoch));   // über dem Boden weich auslaufen
+  gl_FragColor = vec4(gl_FragColor.rgb, a) * (vCol.a * smoothstep(0.0, 1.0, vHoch));   // an Boden oder Wand weich auslaufen
 }`;
   // gain: hellt getönte Streifen auf (Staub ist im Bild mittelgrau); anim 0: Einzelbilder (Varianten) statt Ablauf
   const ARTEN = { staub: { order: 4, gain: 2.2, anim: 1 }, explosion: { order: 4.2, gain: 1, anim: 1 }, treffer: { order: 4.4, gain: 1, anim: 1 }, funkeln: { order: 4.6, gain: 1, anim: 1 }, muendung: { order: 4.8, gain: 1, anim: 0 } };
@@ -4665,7 +4667,7 @@ void main() {
     const art = ARTEN[name], geo = new THREE.InstancedBufferGeometry(), quad = new THREE.PlaneGeometry(1, 1);
     geo.index = quad.index; geo.setAttribute('position', quad.attributes.position); geo.setAttribute('uv', quad.attributes.uv);
     const attr = (key, n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(N * n), n); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(key, a); return a; };
-    const aPos = attr('iPos', 3), aA = attr('iA', 4), aCol = attr('iCol', 4), aB = attr('iB', 3);
+    const aPos = attr('iPos', 3), aA = attr('iA', 4), aCol = attr('iCol', 4), aB = attr('iB', 2), aE = attr('iE', 4);
     geo.instanceCount = 0;
     const mat = new THREE.ShaderMaterial({
       uniforms: { uMap: { value: tex }, uRaster: { value: new THREE.Vector2(d.cols, d.rows) }, uZelle: { value: tex.image.height / d.rows }, uAnim: { value: art.anim } },
@@ -4674,7 +4676,7 @@ void main() {
     });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.frustumCulled = false; mesh.userData.noDepth = true; mesh.renderOrder = art.order; mesh.visible = false; scene.add(mesh);
-    streifen[name] = { name, mesh, geo, aPos, aA, aCol, aB, liste: new Array(N), n: 0, bilder: d.cols * d.rows, dauer: d.s, sicht: d.sicht, gain: art.gain, anim: art.anim };
+    streifen[name] = { name, mesh, geo, aPos, aA, aCol, aB, aE, liste: new Array(N), n: 0, bilder: d.cols * d.rows, dauer: d.s, sicht: d.sicht, gain: art.gain, anim: art.anim };
   }
   for (const name of Object.keys(ARTEN)) {
     const d = window.GRAFIK?.fx?.[name];
@@ -4689,14 +4691,15 @@ void main() {
   }
   return { eintraege, streifen };
 })();
-// Effekt starten: r = Radius des Effekts in Metern. false, wenn der Streifen (noch) fehlt.
-function flipRein(name, pos, r, { color = 0xffffff, op = 1, vor = r * 0.3, boden = -10 } = {}) {
+// Effekt starten: r = Radius des Effekts in Metern, flaeche = { at, n } für eine weiche Kante an Boden oder Wand. false, wenn der Streifen (noch) fehlt.
+function flipRein(name, pos, r, { color = 0xffffff, op = 1, vor = r * 0.3, flaeche = null } = {}) {
   const S = flip.streifen[name];
   if (!S) return false;
   const lim = fxLim().flip;
   let e = null;
   for (let i = 0; i < lim; i++) { const q = flip.eintraege[i]; if (!q.on) { e = q; break; } if (!e || q.age / q.life > e.age / e.life) e = q; }
-  e.on = true; e.neu = true; e.streifen = S; e.pos.copy(pos); e.c.set(color).multiplyScalar(S.gain); e.age = 0; e.life = S.dauer; e.r = r; e.op = op; e.vor = vor; e.boden = boden;
+  e.on = true; e.neu = true; e.streifen = S; e.pos.copy(pos); e.c.set(color).multiplyScalar(S.gain); e.age = 0; e.life = S.dauer; e.r = r; e.op = op; e.vor = vor;
+  if (flaeche) { e.n.copy(flaeche.n); e.d = e.n.dot(flaeche.at); } else { e.n.set(0, 0, 0); e.d = -1; }
   // Funkeln bleibt fast aufrecht, alles andere wird frei gedreht
   e.rot = name === 'funkeln' ? (Math.random() - 0.5) * 0.5 : Math.random() * 6.28;
   e.spiegel = Math.random() < 0.5 ? -1 : 1;
@@ -4728,9 +4731,9 @@ function stepFlip(dt) {
       S.aPos.setXYZ(i, e.pos.x, e.pos.y, e.pos.z);
       S.aA.setXYZW(i, half, e.rot, S.anim ? e.age / e.life * (S.bilder - 1) : e.bild, e.spiegel);
       S.aCol.setXYZW(i, e.c.r, e.c.g, e.c.b, e.op * nah);
-      S.aB.setXYZ(i, e.vor, e.boden, 0.25 * e.r);
+      S.aB.setXY(i, e.vor, 0.25 * e.r); S.aE.setXYZW(i, e.n.x, e.n.y, e.n.z, e.d);
     }
-    S.aPos.needsUpdate = S.aA.needsUpdate = S.aCol.needsUpdate = S.aB.needsUpdate = true;
+    S.aPos.needsUpdate = S.aA.needsUpdate = S.aCol.needsUpdate = S.aB.needsUpdate = S.aE.needsUpdate = true;
   }
 }
 function clearFlip() {
@@ -4871,7 +4874,7 @@ function boomVisual(at, n, radius, size, confetti) {
   if (F.booms.length >= fxLim().full) return;   // Höchstzahl erreicht: nur Blitz, Ton, Schaden
   F.booms.push(0.8);
   // Feuerball und Rauch aus dem Bildstreifen; ohne ihn die alten Sprites
-  const bild = flipRein('explosion', c, big, { boden: n.y > 0.7 ? at.y : -10 });
+  const bild = flipRein('explosion', c, big, { flaeche: { at, n } });
   if (!bild) {
     const balls = GFX.level === 'schnell' ? 4 : 6, v = new THREE.Vector3(), q = new THREE.Vector3();
     sprite('glow', c, big * 1.2, big * 2.2, 0.24, { color: 0xff5a00, op: 0.55, add: true });

@@ -37,8 +37,8 @@ python3 tools/grafik_bauen.py
 
 - Godot braucht dafür die kleine Erweiterung `tools/licht/godot/lightmap_gi.patch` und muss selbst gebaut werden, weil `LightmapGI` sich sonst nur aus dem Editor starten lässt.
 - Werden Möbel im Demo-Zimmer verschoben oder neu gefärbt, muss das Licht neu berechnet werden.
-- Das Gitter gilt nur im Demo-Zimmer. Foto-Räume und eigene Scans behalten das bisherige Licht.
-- `packen.js` glättet das Rauschen, nimmt einen Teil des Farbstichs zurück (`WEISS`) und hellt die dunkelsten Ecken auf (`GRUND`). Eine Berechnung in voller Auflösung hat hier ohne Grafikkarte rund sieben Minuten gedauert.
+- Das Gitter gilt nur im Demo-Zimmer. Foto-Räume und eigene Scans behalten das bisherige Licht. Die neuen Dielen erscheinen auch in Foto-Räumen, für die es kein Bodenfoto gibt.
+- `packen.js` glättet das Rauschen, nimmt einen Teil des Farbstichs zurück (`WEISS`) und hellt die dunkelsten Ecken auf (`GRUND`). Punkte in dünnen Platten übernehmen den dunkelsten Nachbarn, damit kein Licht durch die Tischplatte scheint. Eine Berechnung in voller Auflösung hat hier ohne Grafikkarte rund sieben Minuten gedauert.
 - Regler im Spiel: Objekt `LV` in `index.html` (`ziel` Helligkeit, `staerke` 0 bis 1, `ao`, `spiegel`).
 
 ## Lizenzen

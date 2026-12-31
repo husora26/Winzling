@@ -106,14 +106,19 @@ for (const feld of felder) for (let r = 0; r < (feld === sicht ? 1 : GLATT); r++
   }
 }
 // Abstimmung fürs Spiel: Farbstich zur Hälfte zurücknehmen (das Auge gleicht ihn aus) und die dunkelsten Ecken spielbar halten
-const WEISS = 0.6, GRUND = 0.32;
+const WEISS = 0.6, GRUND = 0.32;   // dazu weiche Deckelung über dem Mittel, damit Flächen am Fenster nicht ausbleichen
 {
   const m = [0, 0, 0]; for (let i = 0; i < N; i++) if (gueltig[i]) for (let k = 0; k < 3; k++) m[k] += e[k][i] / nGueltig;
   const l = lum(...m), f = m.map(v => Math.pow(l / v, WEISS));
   console.log('mittlere Farbe', m.map(v => v.toFixed(3)).join(' '), '→ Faktoren', f.map(v => v.toFixed(2)).join(' '));
   for (let i = 0; i < N; i++) for (let k = 0; k < 3; k++) e[k][i] = e[k][i] * f[k] + GRUND * l * (m[k] / l) ** (1 - WEISS);
+  const knie = l * (1 + GRUND);
+  for (let i = 0; i < N; i++) {
+    const h = lum(e[0][i], e[1][i], e[2][i]) / knie;
+    if (h > 1) { const g = (1 + (h - 1) / (1 + (h - 1) / 0.8)) / h; for (let k = 0; k < 3; k++) e[k][i] *= g; }
+  }
 }
-// ungültige Sonden aus gefüllten Nachbarn auffüllen (Dilatation)
+// ungültige Sonden aus dem dunkelsten gefüllten Nachbarn auffüllen, sonst scheint Licht durch Platten, die dünner als das Raster sind
 const voll = gueltig.slice();
 let offen = []; for (let i = 0; i < N; i++) if (!voll[i]) offen.push(i);
 while (offen.length) {
@@ -122,7 +127,8 @@ while (offen.length) {
     const c = koord(i), nb = [];
     for (let a = 0; a < 3; a++) for (const d of [-1, 1]) if (c[a] + d >= 0 && c[a] + d < G[a] && voll[i + d * schrittI[a]]) nb.push(i + d * schrittI[a]);
     if (!nb.length) { rest.push(i); continue; }
-    for (const feld of felder) feld[i] = nb.reduce((s, j) => s + feld[j], 0) / nb.length;
+    const hell = j => lum(e[0][j], e[1][j], e[2][j]), q = nb.reduce((m, j) => hell(j) < hell(m) ? j : m);
+    for (const feld of felder) feld[i] = feld[q];
     neu.push(i);
   }
   if (!neu.length) break;
