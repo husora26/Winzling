@@ -1,0 +1,8 @@
+config_version=5
+[application]
+config/name="Winzling Lichtgitter"
+config/features=PackedStringArray("4.8")
+[rendering]
+renderer/rendering_method="forward_plus"
+lightmapping/bake_quality/medium_quality_probe_ray_count=512
+lightmapping/bake_quality/medium_quality_ray_count=64

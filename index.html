@@ -1,4 +1,5 @@
 <title>Winzling</title>
+<meta name="claude:search" content="Winzling: ein 3D-Erkundungsspiel im Browser. Man ist 2 cm groß in einem Kinderzimmer, klettert auf Möbel, sammelt Glitzersplitter, besiegt Fussel mit sechs Spielzeugwaffen und Explosionen, mit Musik, Geräuschen und Erzählstimme, weckt Spielsachen und gestaltet die eigene Figur. Warmes Miniatur-Licht, Menü und Anzeigen aus Papier und Klebeband.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Caveat:wght@600&family=Rubik:wght@400;500;700&display=swap">
@@ -1014,6 +1015,7 @@ body {
 <div class="toast-note" id="menu-toast" role="status" aria-live="polite" hidden></div>
 
 <script src="klang.js" async onerror="window.WINZLING_KLANG=null"></script>
+<script src="grafik.js" onerror="window.GRAFIK=null"></script>
 <script type="importmap">
 {
   "imports": {
@@ -1210,6 +1212,88 @@ function letterTex(ch, bg) {
 // ---------------- Zimmer-Bausteine (Hülle, Möbel, Licht) ----------------
 const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0, ...o });
 
+// ---------------- Vorberechnetes Licht im Demo-Zimmer (Lichtgitter aus grafik.js, siehe tools/licht) ----------------
+// Ersetzt Hemisphären- und Umgebungslicht durch das gebackene Himmels- und Indirektlicht; Sonne und Lampen bleiben echt.
+const LV = {
+  ziel: 0.55,                                       // Helligkeit: mittlere Gitterhelligkeit (Albedo×E = Leuchtdichte), auf die die Daten skaliert werden
+  stufe: { schnell: 0.7, schoen: 0.95, kino: 1 },    // Helligkeit je Grafikstufe (das alte Aussehen war auch verschieden hell)
+  staerke: 1,                                       // Mischung 0..1 (0 = altes Aussehen)
+  ao: 0.6,                                          // Faktor auf die AO-Decals bei aktivem Gitter
+  spiegel: { voll: 0.8, min: 0.15 },                // Spiegelungen: ab voll·ziel ungedämpft, nie unter min
+  da: !!(window.GRAFIK?.licht?.gitter && window.GRAFIK.licht.licht && typeof DecompressionStream === 'function'),
+  bereit: false, mittel: 1, u: null,
+};
+if (LV.da) {
+  const leer = () => { const t = new THREE.Data3DTexture(new Uint8Array(4), 1, 1, 1); t.needsUpdate = true; return { value: t }; };
+  LV.u = {
+    uLvA: leer(), uLvB: leer(), uLvOn: { value: 0 }, uLvGain: { value: 1 }, uLvMax: { value: 1 }, uLvOff: { value: 0.025 },
+    uLvMin: { value: new THREE.Vector3() }, uLvInv: { value: new THREE.Vector3(1, 1, 1) }, uLvSp: { value: new THREE.Vector2(0.4, 0.15) },
+  };
+}
+// Deckenlampe (einziges Punktlicht mit distance 0) mit der gebackenen Sichtbarkeit verschatten
+const LV_LICHTER = LV.da ? THREE.ShaderChunk.lights_fragment_begin.replace('getPointLightInfo( pointLight, geometryPosition, directLight );',
+  '$&\n\t\tif ( pointLight.distance == 0.0 ) directLight.color *= lvLampe;') : '';
+if (LV.da && !LV_LICHTER.includes('lvLampe')) console.warn('Lichtgitter: Lampenschatten nicht einsetzbar');
+function lvPatch(sh) {
+  if (!LV.da) return;
+  Object.assign(sh.uniforms, LV.u);
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', `#include <common>
+      uniform highp sampler3D uLvA, uLvB;
+      uniform vec3 uLvMin, uLvInv;
+      uniform vec2 uLvSp;
+      uniform float uLvOn, uLvGain, uLvMax, uLvOff;`)
+    .replace('#include <lights_fragment_begin>', `
+      vec3 lvIrr = vec3(0.);
+      float lvLampe = 1., lvSpiegel = 1.;
+      if (uLvOn > 0.) {
+        vec3 lvN = normalize(normal * mat3(viewMatrix));   // Zeilenvektor × Matrix = Umkehrdrehung
+        vec3 lvUv = (cameraPosition - vViewPosition * mat3(viewMatrix) + lvN * uLvOff - uLvMin) * uLvInv;
+        vec4 lvA = texture(uLvA, lvUv);
+        vec3 lvD = texture(uLvB, lvUv).rgb * 2. - 1.;
+        vec3 lvE = lvA.rgb * lvA.rgb * (uLvMax * uLvGain * max(0., 1. + dot(lvN, lvD)));
+        lvIrr = lvE * PI;
+        lvLampe = mix(1., lvA.a, uLvOn);
+        lvSpiegel = mix(1., clamp(dot(lvE, vec3(.2126, .7152, .0722)) / uLvSp.x, uLvSp.y, 1.), uLvOn);
+      }
+      ` + LV_LICHTER)
+    .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+      if (uLvOn > 0.) {
+        irradiance = mix(irradiance, lvIrr, uLvOn);
+        #if defined( RE_IndirectSpecular )
+          iblIrradiance *= 1. - uLvOn;
+          radiance *= lvSpiegel;
+          clearcoatRadiance *= lvSpiegel;
+        #endif
+      }`);
+}
+if (LV.da) {
+  // gilt für alle Standard- und Physical-Materialien; eigene onBeforeCompile (detailMat, LOOP) rufen lvPatch selbst auf
+  THREE.MeshStandardMaterial.prototype.onBeforeCompile = function (sh) { lvPatch(sh); };
+  (async () => {
+    const d = window.GRAFIK.licht, m = d.licht, [x, y, z] = m.g, n = x * y * z;
+    const gz = Uint8Array.from(atob(d.gitter.slice(d.gitter.indexOf(',') + 1)), c => c.charCodeAt(0));
+    const roh = new Uint8Array(await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    if (roh.length !== 7 * n || !(m.mittel > 0)) throw new Error('falsche Größe ' + roh.length);
+    // 7 Ebenen (E rgb, Lampensicht, Richtung xyz), je Zeile als Differenzen längs x
+    const a = new Uint8Array(4 * n), b = new Uint8Array(4 * n).fill(255);
+    for (let k = 0; k < 7; k++) {
+      const ziel = k < 4 ? a : b, c = k % 4;
+      for (let i = 0, v = 0; i < n; i++) { v = ((i % x ? v : 0) + roh[k * n + i]) & 255; ziel[i * 4 + c] = v; }
+    }
+    for (const [name, daten] of [['uLvA', a], ['uLvB', b]]) {
+      const t = new THREE.Data3DTexture(daten, x, y, z);
+      t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
+      LV.u[name].value.dispose(); LV.u[name].value = t;
+    }
+    LV.u.uLvMin.value.fromArray(m.min);
+    LV.u.uLvInv.value.fromArray(m.max.map((v, i) => 1 / (v - m.min[i])));
+    LV.u.uLvMax.value = m.emax;
+    LV.mittel = m.mittel; LV.bereit = true;
+    applyWorldLook();
+  })().catch(err => console.warn('Lichtgitter nicht ladbar, altes Licht:', err));
+}
+
 // ---------------- Grafik-Kit (Schnittstelle, siehe docs/SPEC-grafik.md §1) ----------------
 const GFXU = { uDetail: { value: 1 } };
 let WD_Q = 1;   // 0 = Schnell (nur Helligkeit), 1 = mit Normalen und Rauheit
@@ -1338,6 +1422,29 @@ const DETAIL = {   // scale in m, amp = [Helligkeit, Normale, Rauheit], fade in 
   stoff: { scale: 0.008, amp: [0.3, 0.9, 0.1], fade: [0.25, 0.9] },
 };
 const detailMats = new Set();
+// Exportierte Texturen (grafik.js, tools/materialien) ersetzen die prozeduralen, sobald sie dekodiert sind; sonst bleibt alles beim Alten
+function ladeBild(src, fertig) {
+  const img = new Image();
+  img.onload = () => { try { fertig(img); } catch (err) { console.warn('Textur nicht nutzbar:', err); } };
+  img.onerror = () => console.warn('Textur nicht lesbar');
+  img.src = src;
+}
+// 1024²-Bild mit vier Graufeldern (Gradient x | Gradient y / Helligkeit | Rauheit) → 512² RGBA wie makeDetailTex (Bildzeile = Datenzeile)
+function detailAusBild(img) {
+  const W = img.width, N = W / 2, c = document.createElement('canvas'); c.width = c.height = W;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, W, W).data, px = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) for (let k = 0; k < 4; k++)
+    px[(y * N + x) * 4 + k] = d[((y + (k >> 1) * N) * W + x + (k & 1) * N) * 4];
+  return { data: px, width: N, height: N };
+}
+for (const [kind, src] of Object.entries(window.GRAFIK?.detail || {})) {
+  if (kind === 'dielen') ladeBild(src, img => { woodTex.dispose(); woodTex.image = img; woodTex.needsUpdate = true; });
+  else ladeBild(src, img => {
+    const bild = detailAusBild(img), t = detailTexCache[kind] ||= makeDetailTex(kind);
+    t.dispose(); t.image = bild; t.needsUpdate = true;   // gleiches Objekt: die Uniforms bleiben gültig
+  });
+}
 // Welt- bzw. UV-bezogenes Mikrodetail in ein Standardmaterial einbauen (genau zwei Programmvarianten: WD_Q 0 / 1)
 function detailMat(mat, kind, o = {}) {
   const c = { ...DETAIL[kind], ...o };
@@ -1348,6 +1455,7 @@ function detailMat(mat, kind, o = {}) {
   };
   mat.customProgramCacheKey = () => 'wd' + WD_Q;
   mat.onBeforeCompile = sh => {
+    lvPatch(sh);
     Object.assign(sh.uniforms, u);
     const varyings = 'varying vec3 vWdP;\nvarying vec3 vWdN;\n';
     sh.vertexShader = varyings + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvWdP = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWdN = normalize(mat3(modelMatrix) * objectNormal);');
@@ -1956,7 +2064,7 @@ function buildFurniture(solidRoot, decoRoot, W, D, H, o = {}) {
     const inner = atlasUV(tint(lathe([[0.001, 0.058], [0.02, 0.055], [0.047, 0.031], [0.073, -0.031], [0.081, -0.06]]), 0xfff0c4), ATLAS.weiss);
     inner.attributes.color.array.forEach((v, i, a) => { a[i] = v * 1.5; });
     put(inner, leucht, 1.38, top + 0.4, -1.5, tilt);
-    const lampLight = new THREE.PointLight(0xffd59a, 0.4, 0, 2);
+    const lampLight = new THREE.PointLight(0xffd59a, 0.4, LV.da ? 40 : 0, 2);   // 0 hat nur die Deckenlampe (Lichtgitter), 40 m wirkt gleich
     lampLight.position.set(1.36, top + 0.33, -1.47);
     deco.add(lampLight);
 
@@ -2016,7 +2124,8 @@ function buildFurniture(solidRoot, decoRoot, W, D, H, o = {}) {
     // Papierknäuel
     const paperGeo = new THREE.IcosahedronGeometry(0.035, 1);
     const pp = paperGeo.attributes.position;
-    for (let i = 0; i < pp.count; i++) { const sc = 0.8 + Math.random() * 0.35; pp.setXYZ(i, pp.getX(i) * sc, pp.getY(i) * sc, pp.getZ(i) * sc); }
+    const knick = seeded(53);   // fest, damit Kollider und gebackenes Licht zusammenpassen
+    for (let i = 0; i < pp.count; i++) { const sc = 0.8 + knick() * 0.35; pp.setXYZ(i, pp.getX(i) * sc, pp.getY(i) * sc, pp.getZ(i) * sc); }
     paperGeo.computeVertexNormals();   // nicht indiziert: flache Knickflächen
     add(paperGeo, matt, 0.9, 0.03, 0.25, { tint: 0xf1ede1 });
     add(paperGeo, matt, -0.75, 0.03, -0.2, { tint: 0xf1ede1 });
@@ -2363,7 +2472,7 @@ const gunSling = makeSling();
   gun.rotation.y = 0.06;
   gun.traverse(o => { if (o.material) o.material.depthTest = true; });
   playCam.add(gun);
-  const fill = new THREE.PointLight(0xffffff, 0.00002, 0, 2);
+  const fill = new THREE.PointLight(0xffffff, 0.00002, LV.da ? 0.5 : 0, 2);
   fill.position.set(0.002, 0.002, -0.004);
   playCam.add(fill);
 }
@@ -2533,6 +2642,7 @@ function addTracer(from, to, color = 0xfff1b0, thick = 1) {
   t.position.copy(from).add(to).multiplyScalar(0.5); t.lookAt(to); t.scale.set(thick, thick, from.distanceTo(to));
   scene.add(t);
   effects.push({ obj: t, life: 0.09, max: 0.09, kind: 'tracer', from: from.clone(), to: to.clone() });
+  if (!reducedMotion() && flipRein('muendung', from, 0.0035)) return;
   muzzleFlash || (muzzleFlash = glowSprite(0xfff1b0, 0.0032));
   const oldF = effects.findIndex(f => f.obj === muzzleFlash);
   if (oldF >= 0) effects.splice(oldF, 1);
@@ -2556,9 +2666,17 @@ function addPuff(at, color, n = 14, size = 0.0012, speed = 0.06) {
   scene.add(pts);
   effects.push({ obj: pts, life: 0.6, max: 0.6, kind: 'puff', v });
 }
-// Einschlag: kurzer Ring, zur Kamera gedreht, und 6 Funken
+// Staubwolke aus dem Bildstreifen (in der Farbe der Punkte) und weniger Punkte; ohne Streifen nur die Punkte wie bisher
+// boden: Höhe der Fläche darunter (weiche Unterkante)
+const staubBoden = new THREE.Vector3();
+function addStaubwolke(at, color, r, n, size, speed, boden, op = 0.85) {
+  if (flipRein('staub', at, r, { color, op, flaeche: boden === undefined ? null : { n: UPN, at: staubBoden.set(0, boden, 0) } })) n = Math.ceil(n * 0.4);
+  addPuff(at, color, n, size, speed);
+}
+// Einschlag: Trefferbild (ohne Streifen: kurzer Ring, zur Kamera gedreht) und Funken
 const impactGeo = new THREE.RingGeometry(0.75, 1, 20);
 function addImpact(at, color) {
+  if (!reducedMotion() && flipRein('treffer', at, 0.007, { color: fxC.set(color).lerp(WEISS, 0.6) })) { addPuff(at, color, 3, 0.0007, 0.09); return; }
   const ring = new THREE.Mesh(impactGeo, new THREE.MeshBasicMaterial({ color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
   ring.position.copy(at); ring.quaternion.copy(playCam.quaternion); ring.scale.setScalar(0.0004);
   scene.add(ring);
@@ -3895,7 +4013,7 @@ function stepPlayer(h) {
   stepBody(bvh, playerBody, hdv, h, term);
   schrittZaehlen(px, pz);
   if (!wasGround && state.onGround && vyBefore < -0.25) sfx.landung(vyBefore);
-  if (!wasGround && state.onGround && vyBefore < -0.3) { addPuff(state.pos, 0xd8cfba, 8, 0.0008, 0.03); state.landT = 0.15; }
+  if (!wasGround && state.onGround && vyBefore < -0.3) { addStaubwolke(state.pos, 0xd8cfba, 0.007, 8, 0.0008, 0.03, state.pos.y - 0.0005, 0.6); state.landT = 0.15; }
   state.fallSpeed = -state.vel.y;
 }
 
@@ -4092,7 +4210,9 @@ function spawnGuards(nest, fill) {
 }
 function destroyNest(o, at) {
   completeObjective(o);
-  addPuff(o.pos.clone().add(new THREE.Vector3(0, 0.01, 0)), 0xb6aebf, 40, 0.002, 0.12);
+  const mitte = o.pos.clone().add(new THREE.Vector3(0, 0.01, 0));
+  addStaubwolke(mitte, 0xb6aebf, 0.035, 40, 0.002, 0.12, o.pos.y);
+  if (!reducedMotion()) flipRein('funkeln', mitte, 0.03, { vor: 0.025 });
   sfx.pop(o.pos);
   for (const e of [...enemies]) if (e.nest === o) { addPuff(e.pos, 0xb6aebf, 12, 0.0012, 0.06); removeEnemy(e); }
   toysOnNestDestroyed(o);
@@ -4445,9 +4565,9 @@ function markHit(kill) {
 // ---------------- Effekt-Pools: eine Punktwolke, Sprites, Ringe, Rußflecke, ein Licht ----------------
 // Alles wird einmal angelegt; im Spiel werden nur Werte geändert (keine neuen Geometrien oder Shader).
 const FX_LIMITS = {
-  schnell: { points: 500, sprites: 16, rings: 3, scorch: 6, full: 2 },
-  schoen: { points: 1200, sprites: 32, rings: 5, scorch: 12, full: 4 },
-  kino: { points: 2000, sprites: 48, rings: 6, scorch: 16, full: 6 },
+  schnell: { points: 500, sprites: 16, rings: 3, scorch: 6, full: 2, flip: 10 },
+  schoen: { points: 1200, sprites: 32, rings: 5, scorch: 12, full: 4, flip: 20 },
+  kino: { points: 2000, sprites: 48, rings: 6, scorch: 16, full: 6, flip: 28 },
 };
 const fxLim = () => FX_LIMITS[GFX.level] || FX_LIMITS.schoen;
 const boomLight = new THREE.PointLight(0xffc070, 0, 0.6, 2);   // bleibt immer in der Szene: sonst würden alle Materialien neu übersetzt
@@ -4525,7 +4645,129 @@ void main() {
   return { geo, points, parts, n: 0, uH, sprites, rings, scorch, booms: [], light: 0, ringNext: 0, scorchNext: 0, trailT: 0 };
 })();
 
-const fxV = new THREE.Vector3(), fxC = new THREE.Color();
+// ---------------- Vorgerenderte Effekte (grafik.js, aus Effekseer) ----------------
+// Je Bildstreifen ein InstancedMesh (höchstens ein Draw-Call), dazu eine feste Zahl Einträge. Bis die Bilder da sind, gilt das alte Aussehen.
+// Streifen: linke Hälfte Farbe (vormultipliziert, sRGB), rechte Hälfte Deckung. Kantenlänge eines Bildes = 2 * sicht * Radius.
+const flip = (() => {
+  const N = 28;
+  const eintraege = Array.from({ length: N }, () => ({ on: false, neu: false, streifen: null, pos: new THREE.Vector3(), c: new THREE.Color(), age: 0, life: 1, r: 0, op: 1, rot: 0, spiegel: 1, bild: 0, vor: 0, n: new THREE.Vector3(), d: -1, abst: 0 }));
+  const streifen = {};
+  const vertexShader = `#include <common>
+#include <logdepthbuf_pars_vertex>
+uniform vec2 uRaster; uniform float uZelle;
+attribute vec3 iPos; attribute vec4 iA; attribute vec4 iCol; attribute vec2 iB; attribute vec4 iE;   // iA: halbe Kante, Drehung, Bild, Spiegelung; iB: zur Kamera, Breite der weichen Kante; iE: Fläche dahinter (Normale, Abstand)
+varying vec2 vUv0; varying vec2 vUv1; varying float vMix; varying vec4 vCol; varying float vHoch;
+vec2 zelle(float n, vec2 q) { float z = floor((n + 0.5) / uRaster.x); return vec2((n - z * uRaster.x + q.x) / uRaster.x * 0.5, 1.0 - (z + 1.0 - q.y) / uRaster.y); }
+void main() {
+  vec4 mv = viewMatrix * vec4(iPos, 1.0);
+  float d = length(mv.xyz);
+  mv.xyz *= 1.0 - min(iB.x, d * 0.5) / max(d, 1e-5);   // etwas zur Kamera: schneidet nicht hart in Flächen
+  float s = sin(iA.y), c = cos(iA.y);
+  mv.xy += mat2(c, s, -s, c) * (position.xy * 2.0 * iA.x);
+  vec2 q = vec2(iA.w < 0.0 ? 1.0 - uv.x : uv.x, uv.y);
+  q = mix(vec2(0.5 / uZelle), vec2(1.0 - 0.5 / uZelle), q);   // halber Texel Rand
+  float n0 = floor(iA.z), letzte = uRaster.x * uRaster.y - 1.0;
+  vUv0 = zelle(n0, q); vUv1 = zelle(min(n0 + 1.0, letzte), q); vMix = fract(iA.z);
+  vCol = iCol;
+  vHoch = (dot(iE.xyz, cameraPosition + mv.xyz * mat3(viewMatrix)) - iE.w) / iB.y;   // Abstand zur Fläche in Kantenbreiten
+  gl_Position = projectionMatrix * mv;
+  #include <logdepthbuf_vertex>
+}`;
+  const fragmentShader = `#include <common>
+#include <logdepthbuf_pars_fragment>
+uniform sampler2D uMap; uniform float uAnim;
+varying vec2 vUv0; varying vec2 vUv1; varying float vMix; varying vec4 vCol; varying float vHoch;
+void main() {
+  #include <logdepthbuf_fragment>
+  float m = vMix * uAnim;
+  vec3 rgb = mix(texture2D(uMap, vUv0).rgb, texture2D(uMap, vUv1).rgb, m);
+  float a = mix(texture2D(uMap, vUv0 + vec2(0.5, 0.0)).r, texture2D(uMap, vUv1 + vec2(0.5, 0.0)).r, m);
+  rgb = mix(rgb / 12.92, pow((rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, rgb));
+  gl_FragColor = vec4(rgb * vCol.rgb, 1.0);
+  #include <colorspace_fragment>
+  gl_FragColor = vec4(gl_FragColor.rgb, a) * (vCol.a * smoothstep(0.0, 1.0, vHoch));   // an Boden oder Wand weich auslaufen
+}`;
+  // gain: hellt getönte Streifen auf (Staub ist im Bild mittelgrau); anim 0: Einzelbilder (Varianten) statt Ablauf
+  const ARTEN = { staub: { order: 4, gain: 2.2, anim: 1 }, explosion: { order: 4.2, gain: 1, anim: 1 }, treffer: { order: 4.4, gain: 1, anim: 1 }, funkeln: { order: 4.6, gain: 1, anim: 1 }, muendung: { order: 4.8, gain: 1, anim: 0 } };
+  function anlegen(name, d, tex) {
+    const art = ARTEN[name], geo = new THREE.InstancedBufferGeometry(), quad = new THREE.PlaneGeometry(1, 1);
+    geo.index = quad.index; geo.setAttribute('position', quad.attributes.position); geo.setAttribute('uv', quad.attributes.uv);
+    const attr = (key, n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(N * n), n); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(key, a); return a; };
+    const aPos = attr('iPos', 3), aA = attr('iA', 4), aCol = attr('iCol', 4), aB = attr('iB', 2), aE = attr('iE', 4);
+    geo.instanceCount = 0;
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { uMap: { value: tex }, uRaster: { value: new THREE.Vector2(d.cols, d.rows) }, uZelle: { value: tex.image.height / d.rows }, uAnim: { value: art.anim } },
+      vertexShader, fragmentShader, transparent: true, depthWrite: false,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.frustumCulled = false; mesh.userData.noDepth = true; mesh.renderOrder = art.order; mesh.visible = false; scene.add(mesh);
+    streifen[name] = { name, mesh, geo, aPos, aA, aCol, aB, aE, liste: new Array(N), n: 0, bilder: d.cols * d.rows, dauer: d.s, sicht: d.sicht, gain: art.gain, anim: art.anim };
+  }
+  for (const name of Object.keys(ARTEN)) {
+    const d = window.GRAFIK?.fx?.[name];
+    if (!d) continue;
+    const img = new Image();
+    img.src = d.src;
+    img.decode().then(() => {
+      const tex = new THREE.Texture(img);   // NoColorSpace: die rechte Hälfte ist Deckung, die Farbe wandelt der Shader
+      tex.needsUpdate = true; renderer.initTexture(tex);
+      anlegen(name, d, tex);
+    }).catch(err => console.info('[fx] Streifen fehlt:', name, err.message));
+  }
+  return { eintraege, streifen };
+})();
+// Effekt starten: r = Radius des Effekts in Metern, flaeche = { at, n } für eine weiche Kante an Boden oder Wand. false, wenn der Streifen (noch) fehlt.
+function flipRein(name, pos, r, { color = 0xffffff, op = 1, vor = r * 0.3, flaeche = null } = {}) {
+  const S = flip.streifen[name];
+  if (!S) return false;
+  const lim = fxLim().flip;
+  let e = null;
+  for (let i = 0; i < lim; i++) { const q = flip.eintraege[i]; if (!q.on) { e = q; break; } if (!e || q.age / q.life > e.age / e.life) e = q; }
+  e.on = true; e.neu = true; e.streifen = S; e.pos.copy(pos); e.c.set(color).multiplyScalar(S.gain); e.age = 0; e.life = S.dauer; e.r = r; e.op = op; e.vor = vor;
+  if (flaeche) { e.n.copy(flaeche.n); e.d = e.n.dot(flaeche.at); } else { e.n.set(0, 0, 0); e.d = -1; }
+  // Funkeln bleibt fast aufrecht, alles andere wird frei gedreht
+  e.rot = name === 'funkeln' ? (Math.random() - 0.5) * 0.5 : Math.random() * 6.28;
+  e.spiegel = Math.random() < 0.5 ? -1 : 1;
+  e.bild = S.anim ? 0 : (Math.random() * S.bilder) | 0;
+  return true;
+}
+function stepFlip(dt) {
+  for (const k in flip.streifen) flip.streifen[k].n = 0;
+  for (let i = 0; i < flip.eintraege.length; i++) {
+    const e = flip.eintraege[i];
+    if (!e.on) continue;
+    if (e.neu) e.neu = false; else e.age += dt;   // erstes Bild immer zeigen, auch bei niedriger Bildrate
+    if (e.age >= e.life || i >= fxLim().flip) { e.on = false; continue; }
+    // je Streifen nach Entfernung einsortieren (fernste zuerst)
+    const S = e.streifen, L = S.liste;
+    e.abst = activeCam.position.distanceToSquared(e.pos);
+    let j = S.n++;
+    while (j > 0 && L[j - 1].abst < e.abst) { L[j] = L[j - 1]; j--; }
+    L[j] = e;
+  }
+  for (const key in flip.streifen) {
+    const S = flip.streifen[key];
+    S.geo.instanceCount = S.n; S.mesh.visible = S.n > 0;
+    if (!S.n) continue;
+    for (let i = 0; i < S.n; i++) {
+      const e = S.liste[i], half = S.sicht * e.r, kante = 2 * half;
+      // nah an der Kamera durchsichtiger, wie bei den Sprites
+      const nah = THREE.MathUtils.clamp((Math.sqrt(e.abst) - kante * 0.15) / (kante * 0.6 + 1e-6), 0.2, 1);
+      S.aPos.setXYZ(i, e.pos.x, e.pos.y, e.pos.z);
+      S.aA.setXYZW(i, half, e.rot, S.anim ? e.age / e.life * (S.bilder - 1) : e.bild, e.spiegel);
+      S.aCol.setXYZW(i, e.c.r, e.c.g, e.c.b, e.op * nah);
+      S.aB.setXY(i, e.vor, 0.25 * e.r); S.aE.setXYZW(i, e.n.x, e.n.y, e.n.z, e.d);
+    }
+    S.aPos.needsUpdate = S.aA.needsUpdate = S.aCol.needsUpdate = S.aB.needsUpdate = S.aE.needsUpdate = true;
+  }
+}
+function clearFlip() {
+  for (const e of flip.eintraege) e.on = false;
+  for (const k in flip.streifen) { const S = flip.streifen[k]; S.n = 0; S.geo.instanceCount = 0; S.mesh.visible = false; }
+}
+
+const fxV = new THREE.Vector3(), fxC = new THREE.Color(), WEISS = new THREE.Color(0xffffff);
 const UPN = new THREE.Vector3(0, 1, 0), PLANE_N = new THREE.Vector3(0, 0, 1);
 function spark(pos, vel, color, size, life, { grav = 1.2, drag = 5, shape = 0 } = {}) {
   if (weaponFx.n >= fxLim().points) return;
@@ -4570,6 +4812,7 @@ function scorchAt(at, n, r) {
 }
 function stepWeaponFx(dt) {
   const F = weaponFx;
+  stepFlip(dt);
   F.uH.value = renderer.domElement.height;
   const aP = F.geo.attributes.position, aC = F.geo.attributes.color, aD = F.geo.attributes.data;
   F.n = Math.min(F.n, fxLim().points);
@@ -4630,6 +4873,7 @@ function clearWeaponFx() {
   F.n = 0; F.geo.setDrawRange(0, 0); F.points.visible = false; F.booms.length = 0;
   for (const e of F.sprites) { e.on = false; e.s.visible = false; }
   for (const e of [...F.rings, ...F.scorch]) { e.on = false; e.m.visible = false; }
+  clearFlip();
   boomLight.intensity = 0; boomShake = 0;
 }
 
@@ -4655,22 +4899,26 @@ function boomVisual(at, n, radius, size, confetti) {
   if (!reducedMotion()) boomShake = Math.min(0.03, Math.max(boomShake, 0.02 * size * THREE.MathUtils.clamp(1 - d / 0.8, 0, 1)));
   if (F.booms.length >= fxLim().full) return;   // Höchstzahl erreicht: nur Blitz, Ton, Schaden
   F.booms.push(0.8);
-  const balls = GFX.level === 'schnell' ? 4 : 6, v = new THREE.Vector3(), q = new THREE.Vector3();
-  sprite('glow', c, big * 1.2, big * 2.2, 0.24, { color: 0xff5a00, op: 0.55, add: true });
-  // außen dunkleres Orangerot, zuletzt der helle Kern (liegt obenauf)
-  for (let i = balls - 1; i >= 0; i--) {
-    v.set(Math.random() - 0.5, Math.random() - 0.35, Math.random() - 0.5).normalize();
-    q.copy(c).addScaledVector(v, big * (i ? 0.3 : 0));
-    sprite('fire', q, big * 0.35, big * (i ? 0.75 + Math.random() * 0.3 : 0.8), 0.36 + Math.random() * 0.12, { color: 0xfff0a0, hot: i ? 0.14 + i * 0.03 : 0, vel: v.multiplyScalar(big * (i ? 1 : 0.2)) });
-  }
-  for (let i = 0; i < balls - 1; i++) {
-    v.set(Math.random() - 0.5, Math.random() * 0.6, Math.random() - 0.5);
-    q.copy(c).addScaledVector(v, big * 0.55);
-    sprite('smoke', q, big * 0.35, big * (0.7 + Math.random() * 0.35), 0.7 + Math.random() * 0.25, { color: i % 2 ? 0x8a7d72 : 0x5c524c, op: 0.75, delay: 0.14 + Math.random() * 0.1, vel: v.set(v.x * 0.04, 0.035 + Math.random() * 0.03, v.z * 0.04) });
+  // Feuerball und Rauch aus dem Bildstreifen; ohne ihn die alten Sprites
+  const bild = flipRein('explosion', c, big, { flaeche: { at, n } });
+  if (!bild) {
+    const balls = GFX.level === 'schnell' ? 4 : 6, v = new THREE.Vector3(), q = new THREE.Vector3();
+    sprite('glow', c, big * 1.2, big * 2.2, 0.24, { color: 0xff5a00, op: 0.55, add: true });
+    // außen dunkleres Orangerot, zuletzt der helle Kern (liegt obenauf)
+    for (let i = balls - 1; i >= 0; i--) {
+      v.set(Math.random() - 0.5, Math.random() - 0.35, Math.random() - 0.5).normalize();
+      q.copy(c).addScaledVector(v, big * (i ? 0.3 : 0));
+      sprite('fire', q, big * 0.35, big * (i ? 0.75 + Math.random() * 0.3 : 0.8), 0.36 + Math.random() * 0.12, { color: 0xfff0a0, hot: i ? 0.14 + i * 0.03 : 0, vel: v.multiplyScalar(big * (i ? 1 : 0.2)) });
+    }
+    for (let i = 0; i < balls - 1; i++) {
+      v.set(Math.random() - 0.5, Math.random() * 0.6, Math.random() - 0.5);
+      q.copy(c).addScaledVector(v, big * 0.55);
+      sprite('smoke', q, big * 0.35, big * (0.7 + Math.random() * 0.35), 0.7 + Math.random() * 0.25, { color: i % 2 ? 0x8a7d72 : 0x5c524c, op: 0.75, delay: 0.14 + Math.random() * 0.1, vel: v.set(v.x * 0.04, 0.035 + Math.random() * 0.03, v.z * 0.04) });
+    }
   }
   const sp = 0.5 + big * 6;
-  sparkBurst(at, Math.round(60 * size), [0xffd040, 0xff8a10, 0xff5000], sp * 1.4, 0.0048, 0.55, { grav: 1.4, drag: 5 }, n);
-  sparkBurst(at, confetti ? 90 : Math.round(30 * size), CONFETTI, sp * (confetti ? 1 : 0.8), confetti ? 0.006 : 0.0048, confetti ? 1.6 : 1.1, { grav: confetti ? 0.35 : 0.5, drag: confetti ? 6 : 5, shape: 1 }, n);
+  sparkBurst(at, Math.round((bild ? 40 : 60) * size), [0xffd040, 0xff8a10, 0xff5000], sp * 1.4, 0.0048, 0.55, { grav: 1.4, drag: 5 }, n);
+  sparkBurst(at, confetti ? 90 : Math.round((bild ? 18 : 30) * size), CONFETTI, sp * (confetti ? 1 : 0.8), confetti ? 0.006 : 0.0048, confetti ? 1.6 : 1.1, { grav: confetti ? 0.35 : 0.5, drag: confetti ? 6 : 5, shape: 1 }, n);
   ringAt(at, n, radius);
 }
 // Schaden im Umkreis, Kettenreaktion und Bild. Wände schützen; Nest × 0,6, Boss × 0,5 (einmal je Explosion)
@@ -4929,7 +5177,7 @@ function resetWeaponState() {
 function warmupWeapons() {
   const off = [];
   const show = o => { if (!o.visible || o.frustumCulled) { off.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; } };
-  for (const g of [weaponGroup, gun, ...weaponFx.sprites.map(e => e.s), ...weaponFx.rings.map(e => e.m), ...weaponFx.scorch.map(e => e.m), weaponFx.points, ...shots.map(s => s.mesh)]) g.traverse(show);
+  for (const g of [weaponGroup, gun, ...weaponFx.sprites.map(e => e.s), ...weaponFx.rings.map(e => e.m), ...weaponFx.scorch.map(e => e.m), weaponFx.points, ...Object.values(flip.streifen).map(S => S.mesh), ...shots.map(s => s.mesh)]) g.traverse(show);
   weaponFx.geo.setDrawRange(0, 1);
   renderer.render(scene, playCam);
   weaponFx.geo.setDrawRange(0, weaponFx.n);
@@ -5406,6 +5654,8 @@ function completeObjective(o, silent = false) {
   if (o.type === 'fund') state.carrying = null;
   if (silent) return;
   sfx.goal();
+  // Funkeln am Fundort (Nest: in destroyNest, Ohrstecker: am Lager)
+  if (o.pos && o.type !== 'nest' && o.type !== 'fund' && !reducedMotion()) flipRein('funkeln', fxV.copy(o.pos).setY(o.pos.y + 0.0065), 0.015);
   if (o.type === 'werkzeug') klang.sprich(o.tool === 'hook' ? 'v_haken' : 'v_gleiter');
   if (o.type === 'splitter') addStaub(2); else if (o.type === 'nest') addStaub(3); else if (o.type === 'spiel') addStaub(2);
   if (o.type === 'splitter') { state.score += 200; toast('Glitzersplitter!', `${splitterCount().done} von ${splitterCount().total}`, 1.6); }
@@ -5556,7 +5806,7 @@ function stepObjectives(dt) {
   const lager = w.objectives.find(o => o.type === 'lager');
   if (state.carrying && lager) {
     const dx = objPc.x - lager.pos.x, dz = objPc.z - lager.pos.z;
-    if (dx * dx + dz * dz < 0.03 * 0.03 && Math.abs(objPc.y - lager.pos.y) < 0.05) { lager.done = false; completeObjective(state.carrying); }
+    if (dx * dx + dz * dz < 0.03 * 0.03 && Math.abs(objPc.y - lager.pos.y) < 0.05) { lager.done = false; completeObjective(state.carrying); if (!reducedMotion()) flipRein('funkeln', fxV.copy(lager.pos).setY(lager.pos.y + 0.008), 0.018); }
   }
 }
 
@@ -6592,7 +6842,10 @@ function renderStageIn(el) {
   renderer.setScissorTest(true);
   renderer.setViewport(r.left, innerHeight - r.bottom, r.width, r.height); renderer.setScissor(r.left, innerHeight - r.bottom, r.width, r.height);
   renderer.autoClear = false; renderer.clearDepth();
+  const gitter = LV.u?.uLvOn.value;
+  if (gitter) LV.u.uLvOn.value = 0;   // die Bühne steht nicht im Zimmer
   renderer.render(stage.scene, stage.cam);
+  if (gitter) LV.u.uLvOn.value = gitter;
   renderer.autoClear = true; renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight);
 }
 // Je nach Modus: Editor-Bühne, winkende Menüfigur oder jubelnde Siegesfigur
@@ -6771,7 +7024,14 @@ function applyWorldLook() {
   for (const m of w?.photoMats || []) if (m.envMap !== env) { m.envMap = env; m.envMapIntensity = 0; m.needsUpdate = true; }
   const q = level === 'schnell' ? 0 : 1;
   if (q !== WD_Q) { WD_Q = q; for (const m of detailMats) m.needsUpdate = true; }
-  aoMat.opacity = aoEdgeMat.opacity = level === 'kino' ? 0.6 : 1;   // Kino: GTAO übernimmt einen Teil
+  const gitter = demo && LV.bereit;   // Lichtgitter nur im Demo-Zimmer (nicht in Foto-Zimmern und Scans)
+  if (LV.da) {
+    LV.u.uLvOn.value = gitter ? LV.staerke : 0;
+    const ziel = LV.ziel * LV.stufe[level];
+    LV.u.uLvGain.value = ziel / LV.mittel;
+    LV.u.uLvSp.value.set(ziel * LV.spiegel.voll, LV.spiegel.min);
+  }
+  aoMat.opacity = aoEdgeMat.opacity = (level === 'kino' ? 0.6 : 1) * (gitter ? LV.ao : 1);   // Kino: GTAO übernimmt einen Teil
   updateLoops(demo ? { schnell: 0, schoen: 0.065, kino: 0.1 }[level] : 0);
   updateShaft(demo && level !== 'schnell');
   updateDustLook(demo ? { schnell: 0, schoen: 120, kino: 260 }[level] : 0);
@@ -6793,6 +7053,7 @@ function updateLoops(R) {   // R = Radius, 0 = aus
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   const mat = M(0xffffff, { roughness: 0.95, side: THREE.DoubleSide });
   mat.onBeforeCompile = sh => {
+    lvPatch(sh);
     Object.assign(sh.uniforms, LOOP.u);
     sh.vertexShader = `uniform vec2 uSnap;\nuniform float uR;\nuniform sampler2D uRug;\nvarying vec3 vLoop;\nfloat loopHash(vec2 c, float k) { return fract(sin(dot(mod(c, 251.0), vec2(12.9898, 78.233)) + k) * 43758.5453); }\n` + sh.vertexShader
       .replace('#include <beginnormal_vertex>', `
@@ -7776,7 +8037,8 @@ function wakeToy(toy, by = 'spieler') {
   toy.farT = 0; toy.avoidT = 0; toy.orbit = 0;
   if (by === 'nest') { toy.hp = toy.maxHp; }
   if (!toy.found) { toy.found = true; if (!w.toySave.found.includes(toy.id)) w.toySave.found.push(toy.id); }
-  addPuff(new THREE.Vector3(toy.body.pos.x, toyFootY(toy) + toy.def.h * 0.5, toy.body.pos.z), 0xffd35a, 26, 0.0016, 0.09);
+  const funkelt = !reducedMotion() && flipRein('funkeln', fxV.set(toy.body.pos.x, toyFootY(toy) + toy.def.h * 0.8, toy.body.pos.z), 0.03, { vor: toy.def.r * 1.5 });
+  addPuff(new THREE.Vector3(toy.body.pos.x, toyFootY(toy) + toy.def.h * 0.5, toy.body.pos.z), 0xffd35a, funkelt ? 12 : 26, 0.0016, 0.09);
   sfx.wake(toy.id);
   const t0 = w.objectives && w.objectives.find(o => o.id === 'T0');
   if (t0 && by !== 'nest') completeObjective(t0);
@@ -7920,7 +8182,8 @@ function aiWalk(toy, tx, tz, sp, h, bvh) {
 // ---------- Schaden, Tod von Gegnern, Nest ----------
 function killEnemy(e, by) {
   state.score += e.points;
-  addPuff(e.pos, e.kind === 'fussel' ? 0xb6aebf : 0xc0473d, 30, 0.0015, 0.09);
+  if (e.kind === 'fussel') addStaubwolke(e.pos, 0xb6aebf, e.r * 1.7, 30, 0.0015, 0.09, e.pos.y - e.r);
+  else addPuff(e.pos, 0xc0473d, 30, 0.0015, 0.09);
   sfx.pop(e.pos);
   if (Math.random() < 0.3) spawnCrumb(e.pos.clone().add(new THREE.Vector3(0, -e.r, 0)));
   removeEnemy(e);
@@ -8123,7 +8386,7 @@ function stepHoppel(toy, h, bvh, inp) {
   toyV.h.set((fx * toy.speed + b.vel.x) * h, 0, (fz * toy.speed + b.vel.z) * h);
   const was = b.onGround, vy = b.vel.y;
   stepBody(bvh, b, toyV.h, h, P.terminal);
-  if (!was && b.onGround && vy < -0.6) { addPuff(new THREE.Vector3(b.pos.x, b.pos.y + 0.002, b.pos.z), 0xd8cfc0, 16, 0.0016, 0.07); sfx.land(); toy.landed = true; }
+  if (!was && b.onGround && vy < -0.6) { addStaubwolke(new THREE.Vector3(b.pos.x, b.pos.y + 0.004, b.pos.z), 0xd8cfc0, Math.max(0.018, toy.def.r), 16, 0.0016, 0.07, toyFootY(toy)); sfx.land(); toy.landed = true; }
   if (!b.onGround) toy.airT += h;
   toy.dist += Math.abs(toy.speed) * h;
 }
@@ -9737,14 +10000,14 @@ if (/[?&]debug=1/.test(location.search)) {
   };
 }
 window.__winzling = {
-  klang, sfx, engineSet, WEAPONS, switchWeapon, reload, explode, aimTargets, shots, spawnShot, stepShots, stepArsenal, stepWeaponFx, weaponFx, boomLight, FX_LIMITS, hitBoom, camKick, gun, gunModels, weaponGroup, giveWeapon, initArsenal, updateHud,
+  klang, sfx, engineSet, WEAPONS, switchWeapon, reload, explode, aimTargets, shots, spawnShot, stepShots, stepArsenal, stepWeaponFx, weaponFx, flip, flipRein, addImpact, addTracer, addStaubwolke, boomLight, FX_LIMITS, hitBoom, camKick, gun, gunModels, weaponGroup, giveWeapon, initArsenal, updateHud,
   get boomQueue() { return boomQueue; }, get boomShake() { return boomShake; },
   state, enemies, startDemo: () => $('btn-demo').click(), keys, P,
   stepPlayer, stepPhysics, stepEnemies, stepEnemyPhysics, simulate, findWalkable, tryFire, scene, playCam, orbitCam, calib, renderer, THREE,
   spawnEnemy, crumbs, effects, setMode, applyCalibration, touchState, marker, resolveCapsule, moveBody, playerBody, PHYS_DT, queueJump,
   foto, buildPhotoWorld, playPhotoRoom, ingestPhoto, fotoIdFor, fotoAssign, fotoAssignMany, fotoFetch, fotoStore, fotoRemove, ROOM0, getUsePL: () => !dragMode, look, clock, detectUp, detectFloorY, loadScanFile,
   TOYS, TOYC, wakeToy, sleepToy, tryWakeToy, toyAction, mount, dismount, stepToysPhysics, updateToys, toyById, toyList, toyFree, toyFootY, toySpheres, toySB, damageNest, damageBoss, addStaub, furniturePoint, toyPlanFor, makeToyMesh, toyPromptInfo, bossToy, TOY_PLACES, TOY_GOALS, RING_POS, hook, glide, mantle, HOOK, fireHook, hookTarget, releaseHook, tryMantle, findLedgeAhead, updraftLift, hasClearance, sphereFree, probeGround, resetMovers,
-  GFX, setGfx, setView, figure, fig, rope, muzzleWorld, updateFigure, updateRope, renderFrame, loadPost, startGame, completeObjective, stepObjectives, stepCrumbs, die, respawn, toLager, hitscan, destroyNest, trackList, saveProgress, loadProgress, roomIdFor,
+  LV, GFX, setGfx, setView, figure, fig, rope, muzzleWorld, updateFigure, updateRope, renderFrame, loadPost, startGame, completeObjective, stepObjectives, stepCrumbs, die, respawn, toLager, hitscan, destroyNest, trackList, saveProgress, loadProgress, roomIdFor,
   aimAssist, resetTouchInput, ui, settings, applyMaster, get masterGain() { return masterGain; }, get avatarLook() { return avatarLook; }, sanitizeLook, buildFigure, applyLook, applyLookAll, animateInst, countTris, stage, stageStep, figInst, figKick, figHit, hands, updateHands, LOOK_LISTS, LOOK_DEFAULT, PAL, SCREENS, showScreen, goUp, showMenu, confirmModal, closeModal, sanitizeSettings, edSaveNow, edRandom, menuToast, showPauseSettings, pause, resume, drawPv,
   buildObjectives, generateScanObjectives, SCAN_STATS, DEMO_OBJECTIVES, toggleView, spawnCrumb, setWorld, getDemoWorld, updateView, seedFrom, winGame, objectsOf: () => state.world.objectives,
 };
