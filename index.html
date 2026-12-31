@@ -6950,107 +6950,588 @@ const toyRay = new THREE.Ray();
 const toyGroup = new THREE.Group();
 scene.add(toyGroup);
 
-// ---------- Aussehen ----------
+// ---------- Aussehen (siehe docs/SPEC-spielzeugmodelle.md) ----------
+// Alle Texturen und Vertexfarben sind farblos und hell: sie schattieren nur, die Farbe kommt aus dem Material (toyTint).
+const toyV3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const toyTexCache = {};
+let toyFurDepth = null;   // Schatten vom Fell ohne Alphatest, sonst wird er löchrig
+// Graustufen-Höhe → Normalmap (Sobel, an den Rändern umlaufend); inPlace spart ein Canvas
+function heightToNormal(canvas, k, inPlace = false) {
+  const w = canvas.width, h = canvas.height, src = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+  const c = inPlace ? canvas : document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'), out = g.createImageData(w, h), d = out.data;
+  const H = (x, y) => src[(((y + h) % h) * w + ((x + w) % w)) * 4] / 255;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const nx = -k * (H(x + 1, y - 1) + 2 * H(x + 1, y) + H(x + 1, y + 1) - H(x - 1, y - 1) - 2 * H(x - 1, y) - H(x - 1, y + 1)) / 2;
+    const ny = k * (H(x - 1, y + 1) + 2 * H(x, y + 1) + H(x + 1, y + 1) - H(x - 1, y - 1) - 2 * H(x, y - 1) - H(x + 1, y - 1)) / 2;
+    const l = Math.hypot(nx, ny, 1), i = (y * w + x) * 4;
+    d[i] = 127.5 + 127.5 * nx / l; d[i + 1] = 127.5 + 127.5 * ny / l; d[i + 2] = 127.5 + 127.5 / l; d[i + 3] = 255;
+  }
+  g.putImageData(out, 0, 0);
+  return new THREE.CanvasTexture(c);
+}
+// geteilte Texturen, erst beim ersten Gebrauch gezeichnet
+function toyTex(kind) {
+  if (toyTexCache[kind]) return toyTexCache[kind];
+  const c = document.createElement('canvas'), n = kind === 'holz' || kind === 'kratzer' ? 256 : 128;
+  c.width = c.height = n;
+  const g = c.getContext('2d', { willReadFrequently: true }), r = seeded(kind === 'pluesch' ? 11 : 23);
+  const gray = (v, a = 1) => `rgba(${v},${v},${v},${a})`;
+  const fill = v => { g.fillStyle = gray(v); g.fillRect(0, 0, n, n); };
+  const line = (x, y, x2, y2, v, a = 1) => { g.strokeStyle = gray(v, a); g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke(); };
+  let res;
+  if (kind === 'holz') {
+    fill(232);
+    for (let i = 0; i < 6; i++) { g.fillStyle = gray(90, 0.06); const y = r() * n; g.fillRect(0, y, n, 8 + r() * 18); }
+    for (let i = 0; i < 90; i++) {
+      const y = r() * n, ph = r() * 6, f = (1 + Math.floor(r() * 3)) * Math.PI * 2 / n;
+      g.strokeStyle = gray(150 - 40 * (i % 3), 0.1 + r() * 0.22); g.lineWidth = 0.8 + r() * 1.4; g.beginPath();
+      for (let x = 0; x <= n; x += 8) g.lineTo(x, y + Math.sin(x * f + ph) * 3);
+      g.stroke();
+    }
+    for (const [x, y] of [[70, 60], [185, 180]]) for (let i = 4; i > 0; i--) { g.strokeStyle = gray(100, 0.5 - i * 0.07); g.lineWidth = 1.6; g.beginPath(); g.ellipse(x, y, i * 4.5, i * 2.2, 0, 0, 7); g.stroke(); }
+    res = { map: new THREE.CanvasTexture(c), normalMap: heightToNormal(c, 1.2) };
+    res.map.colorSpace = THREE.SRGBColorSpace;
+  } else if (kind === 'kratzer') {
+    fill(97);
+    g.lineWidth = 1;
+    for (let i = 0; i < 60; i++) { const x = r() * n, y = r() * n, l = 10 + r() * 50, a = (r() - 0.5) * 0.6; line(x, y, x + Math.cos(a) * l, y + Math.sin(a) * l, 190); }
+    for (let i = 0; i < 300; i++) { g.fillStyle = gray(150); g.fillRect(r() * n, r() * n, 1.5, 1.5); }
+    res = { roughnessMap: new THREE.CanvasTexture(c) };
+  } else if (kind === 'filz') {
+    fill(128);
+    for (let i = 0; i < 1500; i++) { const x = r() * n, y = r() * n, l = 3 + r() * 5, a = r() * 6.28; line(x, y, x + Math.cos(a) * l, y + Math.sin(a) * l, 90 + Math.floor(r() * 110)); }
+    res = { normalMap: heightToNormal(c, 1.2, true) };
+  } else if (kind === 'gummi') {
+    fill(110);
+    for (let i = 0; i < 90; i++) {
+      const x = r() * n, y = r() * n, q = 3 + r() * 3;
+      for (const ox of [-n, 0, n]) for (const oy of [-n, 0, n]) {
+        const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, q);
+        gr.addColorStop(0, gray(220)); gr.addColorStop(1, gray(220, 0));
+        g.fillStyle = gr; g.fillRect(x + ox - q, y + oy - q, 2 * q, 2 * q);
+      }
+    }
+    res = { normalMap: heightToNormal(c, 1.5, true) };
+  } else {
+    for (let y = 0; y < n; y += 2) for (let x = 0; x < n; x += 2) { g.fillStyle = gray(77 + Math.floor(r() * 179)); g.fillRect(x, y, 2, 2); }
+    res = { alphaMap: new THREE.CanvasTexture(c) };
+  }
+  for (const t of Object.values(res)) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; KEEP_TEX.add(t); }
+  return (toyTexCache[kind] = res);
+}
+const toyGeo = (pos, idx) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; };
+// Zeilen [z, yc, hw, hu, hd] verdichten (sub = 2: CatmullRom-Zwischenzeile)
+function loftRows(path, sub = 2) {
+  if (sub < 2) return path;
+  const out = [];
+  for (let i = 0; i < path.length - 1; i++) {
+    const a = path[Math.max(0, i - 1)], b = path[i], c = path[i + 1], d = path[Math.min(path.length - 1, i + 2)];
+    out.push(b, b.map((v, k) => (k < 2 ? (-a[k] + 9 * v + 9 * c[k] - d[k]) / 16 : Math.max(0.0004, (-a[k] + 9 * v + 9 * c[k] - d[k]) / 16))));
+  }
+  out.push(path[path.length - 1]);
+  return out;
+}
+// Ringnormale (y, z) der Zeile i, immer nach oben
+function loftN(p, i) {
+  const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], tz = b[0] - a[0], ty = b[1] - a[1], l = Math.hypot(tz, ty) || 1;
+  return tz > 0 ? [tz / l, -ty / l] : [-tz / l, ty / l];
+}
+// Körper aus Superellipsen-Ringen entlang einer Mittellinie in der YZ-Ebene
+function toyLoft(path, { seg = 16, nTop = 2, nBot = 2, sub = 1, belly = 0 } = {}) {
+  const p = loftRows(path, sub), pos = [], main = [], low = [], R = p.length;
+  p.forEach(([z, yc, hw, hu, hd], i) => {
+    const [ny, nz] = loftN(p, i);
+    for (let k = 0; k < seg; k++) {
+      const f = k / seg * Math.PI * 2, c = Math.cos(f), s = Math.sin(f), n = s >= -1e-9 ? nTop : nBot;
+      const cx = Math.sign(c) * Math.abs(c) ** (2 / n), sy = Math.sign(s) * Math.abs(s) ** (2 / n), h = s >= 0 ? hu : hd;
+      pos.push(hw * cx, yc + h * sy * ny, z + h * sy * nz);
+    }
+  });
+  pos.push(0, p[0][1], p[0][0], 0, p[R - 1][1], p[R - 1][0]);
+  const flip = p[R - 1][0] > p[0][0];   // Windung hängt von der Laufrichtung ab
+  const tri = (k, a, b, c) => {
+    const d = Math.abs((k + 0.5) / seg * Math.PI * 2 - 1.5 * Math.PI);
+    (belly && d < belly ? low : main).push(a, flip ? c : b, flip ? b : c);
+  };
+  for (let k = 0; k < seg; k++) {
+    const l = (k + 1) % seg;
+    for (let i = 0; i < R - 1; i++) { const a = i * seg + k, b = i * seg + l; tri(k, a, a + seg, b); tri(k, b, a + seg, b + seg); }
+    tri(k, R * seg, k, l); tri(k, R * seg + 1, (R - 1) * seg + l, (R - 1) * seg + k);
+  }
+  const all = toyGeo(pos, main.concat(low));
+  const part = (from, count) => { const g = all.clone(); g.setIndex(Array.from(all.index.array.slice(from, from + count))); return g.toNonIndexed(); };
+  return belly ? { main: part(0, main.length), belly: part(main.length, low.length) } : all;
+}
+// Punkt und Normale auf der Rücken- (oder Bauch-)linie
+function loftTop(path, u, off = 0, under = false) {
+  const at1 = v => {
+    const f = THREE.MathUtils.clamp(v, 0, 1) * (path.length - 1), i = Math.min(path.length - 2, Math.floor(f)), k = f - i;
+    const a = path[i], b = path[i + 1], na = loftN(path, i), nb = loftN(path, i + 1), L = (j) => a[j] + (b[j] - a[j]) * k;
+    const h = L(under ? 4 : 3) * (under ? -1 : 1);
+    return toyV3(0, L(1) + h * (na[0] + (nb[0] - na[0]) * k), L(0) + h * (na[1] + (nb[1] - na[1]) * k));
+  };
+  const p = at1(u), t = at1(u + 0.02).sub(at1(u - 0.02)).normalize(), n = toyV3(0, -t.z, t.y);
+  if (n.y < 0 !== under) n.negate();
+  return { p: p.addScaledVector(n, off), n };
+}
+// LatheGeometry aus [[r, y], …], Profil so gedreht, dass die Flächen nach außen zeigen
+const toyLathe = (prof, seg = 16, phiLen = Math.PI * 2) => new THREE.LatheGeometry((prof[0][1] > prof[prof.length - 1][1] ? prof.slice().reverse() : prof).map(([r, y]) => new THREE.Vector2(r, y)), seg, 0, phiLen);
+// Röhre durch pts mit laufendem Radius (Zahl oder Funktion), Enden geschlossen
+function tube(pts, r0, r1 = r0, seg = 12, rad = 6, closed = false) {
+  const curve = new THREE.CatmullRomCurve3(pts.map(p => p.isVector3 ? p : toyV3(...p)), closed);
+  const R = typeof r0 === 'function' ? r0 : u => r0 + (r1 - r0) * u;
+  const g = new THREE.TubeGeometry(curve, seg, 1, rad, closed), p = g.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3();
+  for (let i = 0; i <= seg; i++) {
+    curve.getPointAt(i / seg, c);
+    for (let j = 0; j <= rad; j++) { const k = i * (rad + 1) + j; v.fromBufferAttribute(p, k).sub(c).multiplyScalar(R(i / seg)).add(c); p.setXYZ(k, v.x, v.y, v.z); }
+  }
+  if (closed) return g;
+  const caps = [0, 1].map(e => {
+    const pos = [], idx = [], mid = curve.getPointAt(e);
+    for (let j = 0; j <= rad; j++) { v.fromBufferAttribute(p, e * seg * (rad + 1) + j); pos.push(v.x, v.y, v.z); }
+    pos.push(mid.x, mid.y, mid.z);
+    for (let j = 0; j < rad; j++) e ? idx.push(rad + 1, j, j + 1) : idx.push(rad + 1, j + 1, j);
+    return toyGeo(pos, idx).toNonIndexed();
+  });
+  const body = g.toNonIndexed(); body.deleteAttribute('uv');
+  return mergeGeometries([body, ...caps]);
+}
+// flaches Band (Breite w, Dicke t) entlang pts; up: Vektor oder Funktion(i) für die Flächennormale
+function ribbon(pts, w, up = [0, 1, 0], t = 0.0004) {
+  const P3 = pts.map(p => p.isVector3 ? p : toyV3(...p)), c = [[], [], [], []];   // links oben, rechts oben, rechts unten, links unten
+  const T = new THREE.Vector3(), S = new THREE.Vector3(), N = new THREE.Vector3();
+  P3.forEach((p, i) => {
+    T.copy(P3[Math.min(P3.length - 1, i + 1)]).sub(P3[Math.max(0, i - 1)]).normalize();
+    const u = typeof up === 'function' ? up(i) : up;
+    S.crossVectors(T, u.isVector3 ? u : toyV3(...u)).normalize(); N.crossVectors(S, T);
+    [[-1, 1], [1, 1], [1, -1], [-1, -1]].forEach(([a, b], k) => c[k].push(p.clone().addScaledVector(S, a * w / 2).addScaledVector(N, b * t / 2)));
+  });
+  const pos = [], idx = [], m = P3.length;
+  for (let f = 0; f < 4; f++) {
+    const o = pos.length / 3;
+    for (let i = 0; i < m; i++) pos.push(...c[f][i].toArray(), ...c[(f + 1) % 4][i].toArray());
+    for (let i = 0; i < m - 1; i++) { const a = o + 2 * i; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
+  }
+  for (const [i, end] of [[0, false], [m - 1, true]]) {
+    const o = pos.length / 3;
+    for (let f = 0; f < 4; f++) pos.push(...c[f][i].toArray());
+    if (end) idx.push(o, o + 1, o + 2, o, o + 2, o + 3); else idx.push(o, o + 2, o + 1, o, o + 3, o + 2);
+  }
+  return toyGeo(pos, idx);
+}
+// Fläche aus f(u, v) → [x, y, z], Vorderseite = ∂u × ∂v
+function patchGeo(f, nu, nv) {
+  const pos = [], idx = [];
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) pos.push(...f(i / nu, j / nv));
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + nu + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  return toyGeo(pos, idx);
+}
+// Zeile eines Loft-Körpers bei z (linear)
+function loftAt(path, z) {
+  for (let i = 0; i < path.length - 1; i++) {
+    const a = path[i], b = path[i + 1], k = (z - a[0]) / (b[0] - a[0]);
+    if (k >= 0 && k <= 1) return a.map((v, j) => v + (b[j] - v) * k);
+  }
+  return Math.abs(z - path[0][0]) < Math.abs(z - path[path.length - 1][0]) ? path[0] : path[path.length - 1];
+}
+// Decke/Streifen, die sich eng um einen Loft-Körper legen (Winkel 0 = rechts, π/2 = oben)
+const drape = (path, z0, z1, f0, f1, off, nz = 8, nf = 16) => patchGeo((u, v) => {
+  const [z, yc, hw, hu, hd] = loftAt(path, z1 + (z0 - z1) * v), f = f0 + (f1 - f0) * u, c = Math.cos(f), s = Math.sin(f);
+  return [(hw + off) * c, yc + ((s >= 0 ? hu : hd) + off) * s, z];
+}, nf, nz);
+// extrudiertes Blatt, Stiel im Ursprung, zeigt nach +Z
+function leaf(len, w, t = 0.0006) {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0); s.quadraticCurveTo(w, len * 0.45, 0, len); s.quadraticCurveTo(-w, len * 0.45, 0, 0);
+  return new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: false, curveSegments: 6 }).rotateX(Math.PI / 2).translate(0, t / 2, 0);
+}
+// Geometrie skalieren, drehen, verschieben
+function at(geo, x, y, z, rx = 0, ry = 0, rz = 0, s = 1) {
+  return geo.applyMatrix4(new THREE.Matrix4().compose(toyV3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), Array.isArray(s) ? toyV3(...s) : toyV3(s, s, s)));
+}
+// Geometrie mit +Y auf die Richtung n drehen
+const aim = (geo, p, n) => geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(toyV3(0, 1, 0), toyV3(...n).normalize())).translate(...p);
+const shadeY = (geo, y0, y1, k) => tint(geo, 0xffffff, { y0, y1, k });
+const toyShade = (geo, v) => { const g = geo.index ? geo.toNonIndexed() : geo; g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(v), 3)); return g; };
+// Kisten-Projektion: je Dreieck die Achse der Flächennormalen
+function uvProj(geo, s) {
+  const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position, uv = new Float32Array(p.count * 2);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), t = new THREE.Triangle(a, b, c);
+  for (let i = 0; i < p.count; i += 3) {
+    a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); c.fromBufferAttribute(p, i + 2); t.getNormal(n);
+    const x = Math.abs(n.x), y = Math.abs(n.y), z = Math.abs(n.z);
+    [a, b, c].forEach((v, j) => uv.set(x > y && x > z ? [v.z * s, v.y * s] : y > z ? [v.z * s, v.x * s] : [v.x * s, v.y * s], (i + j) * 2));
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return g;
+}
+// Grundfläche plus n Fellschalen (Vertexfarbe mit Alpha), Fell hängt leicht
+function furShells(geo, n = 3, step = 0.0008) {
+  const base = uvProj(geo, 55), p = base.attributes.position, nr = base.attributes.normal, shells = [];
+  for (let i = 0; i <= n; i++) {
+    const g = base.clone(), q = g.attributes.position, col = new Float32Array(p.count * 4), v = [0.66, 0.82, 0.93, 1][i], al = [2, 1, 0.8, 0.64][i];
+    for (let k = 0; k < p.count; k++) {
+      if (i) q.setXYZ(k, p.getX(k) + nr.getX(k) * i * step, Math.max(Math.min(p.getY(k), 0.0002), p.getY(k) + nr.getY(k) * i * step - i * 0.0003), p.getZ(k) + nr.getZ(k) * i * step);
+      col.set([v, v, v, al], k * 4);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 4));
+    shells.push(g);
+  }
+  return mergeGeometries(shells);
+}
+// n kurze Fadenstiche entlang pts, abwechselnd schräg; up = Flächennormale
+function stitches(pts, n, len = 0.0018, r = 0.00035, up = [0, 1, 0]) {
+  const curve = new THREE.CatmullRomCurve3(pts.map(p => p.isVector3 ? p : toyV3(...p))), N = toyV3(...up).normalize(), out = [];
+  for (let i = 0; i < n; i++) {
+    const u = (i + 0.5) / n, d = curve.getTangentAt(u).applyAxisAngle(N, i % 2 ? 0.45 : -0.45), p = curve.getPointAt(u).addScaledVector(N, 0.0003);
+    out.push(aim(new THREE.CylinderGeometry(r, r, len, 3, 1, true), p.toArray(), d.toArray()).toNonIndexed());
+  }
+  return mergeGeometries(out);
+}
+// Schlitzschraube, Kopf zeigt nach +Y
+const screw = (r = 0.0014) => mergeGeometries([
+  toyShade(toyLathe([[0, 0.0006], [r * 0.7, 0.0005], [r, 0.0002], [r, 0]], 8), 1),
+  toyShade(new THREE.BoxGeometry(r * 1.7, 0.0002, r * 0.28).translate(0, 0.00062, 0), 0.3),
+]);
+// Geometrien eines Materials zu einem Mesh verschmelzen; m als Array: geos je Material eine Liste (Gruppen)
+function bake(parent, m, geos, cs = 3) {
+  const one = list => mergeGeometries(list.map(src => {
+    const g = src.index ? src.toNonIndexed() : src, n = g.attributes.position.count, col = g.attributes.color;
+    if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+    if (!col || col.itemSize !== cs) {
+      const a = new Float32Array(n * cs);
+      for (let i = 0; i < n; i++) for (let k = 0; k < cs; k++) a[i * cs + k] = k === 3 ? 2 : col ? col.getComponent(i, k) : 1;
+      g.setAttribute('color', new THREE.BufferAttribute(a, cs));
+    }
+    g.clearGroups();
+    return g;
+  }));
+  const geo = Array.isArray(m) ? mergeGeometries(geos.map(one), true) : one(geos);
+  const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true;
+  if (cs === 4) o.customDepthMaterial = toyFurDepth || (toyFurDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
+  parent.add(o);
+  return o;
+}
+
 function makeToyMesh(id) {
   const g = new THREE.Group();
   const mats = [], parts = {};
-  const mat = (color, glow = null, o = {}) => { const m = new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...o }); mats.push({ m, base: new THREE.Color(color), glow: glow == null ? null : new THREE.Color(glow) }); return m; };
-  const add = (parent, geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = true; o.receiveShadow = true; parent.add(o); return o; };
-  // Kugeln fein, Kisten mit Fase; Maße wie vorher
-  const sph = r => new THREE.SphereGeometry(r, 16, 12);
-  const cyl = (r1, r2, h, n = 10) => new THREE.CylinderGeometry(r1, r2, h, Math.max(n, 12));
-  const box = (w, h, d) => roundBox(w, h, d, 0.003, 2);
-  const HP = Math.PI / 2;
+  const mat = (color, glow = null, o = {}) => { const m = new THREE.MeshStandardMaterial({ color, roughness: 0.6, vertexColors: true, ...o }); mats.push({ m, base: new THREE.Color(color), glow: glow == null ? null : new THREE.Color(glow) }); return m; };
+  const tex = (kind, scale = 1) => { const t = toyTex(kind); return { ...t, ...(t.normalMap ? { normalScale: new THREE.Vector2(scale, scale) } : {}) }; };
+  const group = (x, y, z) => { const o = new THREE.Group(); o.position.set(x, y, z); g.add(o); return o; };
+  const ball = (r, ws = 10, hs = 8) => new THREE.SphereGeometry(r, ws, hs);
+  const cyl = (r1, r2, h, n = 10) => new THREE.CylinderGeometry(r1, r2, h, n);
+  const ring = (R, r, rs = 5, ts = 14) => new THREE.TorusGeometry(R, r, rs, ts);
+  const cone = (r, h, n = 6) => new THREE.ConeGeometry(r, h, n);
+  // sehr dünne Teile brauchen keine Fase (spart Dreiecke)
+  const box = (w, h, d, r = 0.0003) => Math.min(w, h, d) < 0.0015 ? new THREE.BoxGeometry(w, h, d) : roundBox(w, h, d, r, 1);
+  const HP = Math.PI / 2, SIDES = [-1, 1];
   if (id === 'flitz') {
-    // roter Keil, vier Räder, Aufziehschlüssel am Heck
-    const red = mat(0xd8392b, null, { roughness: 0.4 }), dark = mat(0x26262c), yel = mat(0xf2c230, null, { metalness: 0.3 }), white = mat(0xf4f1ea), lamp = mat(0xfff0a0, 0xffe27a);
-    const prof = new THREE.Shape();
-    [[-0.05, 0.006], [0.05, 0.006], [0.05, 0.014], [0.012, 0.022], [-0.012, 0.034], [-0.05, 0.034]].forEach(([x, y], i) => (i ? prof.lineTo(x, y) : prof.moveTo(x, y)));
-    const bg = new THREE.ExtrudeGeometry(prof, { depth: 0.04, bevelEnabled: false }); bg.translate(0, 0, -0.02); bg.rotateY(HP);
-    add(g, bg, red);
-    add(g, box(0.008, 0.0012, 0.07), white, 0, 0.0346, 0.005);
+    // Blech-Rennwagen „Nr. 7“: Lack mit Kratzern, Stollenräder, Aufziehschlüssel
+    const red = mat(0xd8392b, null, { roughness: 0.95, metalness: 0.25, ...tex('kratzer') }), white = mat(0xf4f1ea, null, { roughness: 0.5 }), dark = mat(0x26262c);
+    const chrome = mat(0xd8d8de, null, { roughness: 0.9, metalness: 0.75, ...tex('kratzer') }), lamp = mat(0xfff0a0, 0xffe27a, { roughness: 0.15 });
+    const gummi = mat(0x26262c, null, { roughness: 0.9, ...tex('gummi', 0.5) }), brass = mat(0xf2c230, null, { roughness: 0.35, metalness: 0.8 });
+    const rows = [[-0.050, 0.0120, 0.0080, 0.0030, 0.0030], [-0.046, 0.0115, 0.0135, 0.0065, 0.0045], [-0.036, 0.0115, 0.0168, 0.0095, 0.0055], [-0.020, 0.0115, 0.0172, 0.0115, 0.0055],
+      [-0.006, 0.0115, 0.0172, 0.0145, 0.0055], [0.000, 0.0115, 0.0160, 0.0225, 0.0055], [0.036, 0.0115, 0.0160, 0.0225, 0.0055], [0.046, 0.0115, 0.0150, 0.0185, 0.0045], [0.050, 0.0120, 0.0110, 0.0120, 0.0020]];
+    // Oberfläche des Rumpfs: Breite in Höhe y, Höhe bei Abstand x von der Mitte
+    const sx = (z, y) => { const [, yc, hw, hu, hd] = loftAt(rows, z); return hw * Math.max(0, 1 - Math.abs((y - yc) / (y > yc ? hu : hd)) ** 4) ** 0.25; };
+    const sy = (z, x) => { const [, yc, hw, hu] = loftAt(rows, z); return yc + hu * Math.max(0, 1 - Math.abs(x / hw) ** 4) ** 0.25; };
+    const onSide = (geo, s, zc, yc, off) => {   // flache Form (u, v) auf die Seitenwand legen
+      const p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) { const y = yc + p.getY(i), z = zc - s * p.getX(i); p.setXYZ(i, s * (sx(z, y) + off), y, z); }
+      geo.computeVertexNormals();
+      return geo;
+    };
+    const laschen = [];
+    for (const s of SIDES) for (const z of [-0.012, 0.010, 0.024]) laschen.push(at(box(0.0030, 0.0007, 0.0014, 0.0002), s * (loftAt(rows, z)[2] + 0.0006), 0.0115, z));
+    const fender = [];
+    for (const x of [-0.0215, 0.0215]) for (const z of [-0.032, 0.032]) fender.push(at(toyLathe([[0.0124, -0.004], [0.0134, -0.004], [0.0134, 0.004], [0.0124, 0.004], [0.0124, -0.004]], 7, 2.8).rotateY(HP - 1.4).rotateZ(HP), x, 0.011, z));
+    bake(g, red, [uvProj(shadeY(toyLoft(rows, { seg: 20, nTop: 4, nBot: 4 }), 0.006, 0.014, 0.3), 30),
+      tube([...rows.map(r => [r[2] + 0.0003, 0.0115, r[0]]), ...rows.slice().reverse().map(r => [-r[2] - 0.0003, 0.0115, r[0]])], 0.0005, 0.0005, 40, 4, true), ...laschen, ...fender]);
+    const us = [0.08, 0.125, 0.25, 0.375, 0.5, 0.56, 0.625, 0.688, 0.75, 0.875, 0.95];
+    bake(g, white, [ribbon(us.map(u => loftTop(rows, u, 0.0003).p), 0.008, i => loftTop(rows, us[i]).n),
+      ...SIDES.map(s => onSide(new THREE.RingGeometry(0.00005, 0.0064, 20, 3), s, 0.018, 0.0205, 0.0003))]);
+    const seven = () => { const s = new THREE.Shape(); [[-0.0026, 0.0036], [0.0028, 0.0036], [0.0028, 0.0024], [0.0003, -0.0038], [-0.0014, -0.0038], [0.0012, 0.0021], [-0.0026, 0.0021]].forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y))); return new THREE.ShapeGeometry(s); };
+    const slots = [];
+    for (const s of SIDES) for (let i = 0; i < 4; i++) { const z = -0.030 + i * 0.005; slots.push(at(box(0.0060, 0.0004, 0.0012, 0.0001), s * 0.0082, sy(z, 0.0082) + 0.0001, z, Math.atan(-0.12), 0, -s * 0.06)); }
+    bake(g, dark, [...SIDES.map(s => onSide(seven(), s, 0.018, 0.0205, 0.0006)), ...slots, at(box(0.030, 0.002, 0.080), 0, 0.0055, 0.002),
+      ...[-0.032, 0.032].map(z => at(cyl(0.0012, 0.0012, 0.046, 6), 0, 0.011, z, 0, 0, HP)),
+      at(new THREE.CircleGeometry(0.0053, 16), 0, 0.012, -0.0502, 0, Math.PI, 0, [1, 0.6, 1]),
+      // Windschutzscheibe
+      patchGeo((u, v) => { const z = -0.0057 + v * 0.0052, x = 0.011 - u * 0.022; return [x, sy(z, x) + 0.0003, z]; }, 8, 2)]);
+    const frame = [];
+    for (let i = 0; i <= 6; i++) frame.push([-0.0115 + i * 0.023 / 6, -0.0058]);
+    for (let i = 0; i <= 6; i++) frame.push([0.0115 - i * 0.023 / 6, -0.0002]);
+    frame.push(frame[0]);
+    const lampGeo = [];
+    for (const s of SIDES) lampGeo.push(at(toyLathe([[0, 0.003], [0.0036, 0.003], [0.0042, 0], [0.0030, -0.003]], 12).rotateX(-HP), s * 0.0105, 0.0170, -0.0455), at(ring(0.0035, 0.0005, 4, 12), s * 0.0105, 0.0170, -0.0486));
+    bake(g, chrome, [at(ring(0.0055, 0.0007, 4, 16), 0, 0.012, -0.0504, 0, 0, 0, [1, 0.62, 1]), ...[-0.0015, 0, 0.0015].map(y => at(box(0.0095, 0.0006, 0.0006, 0.0001), 0, 0.012 + y, -0.0506)),
+      ...lampGeo, ribbon(frame.map(([x, z]) => [x, sy(z, x) + 0.0004, z]), 0.001, [0, 0.8, -0.6], 0.0005), at(ring(0.0020, 0.0006, 5, 10), 0, 0.026, 0.0484)].map(o => uvProj(o, 30)));
+    bake(g, lamp, SIDES.map(s => at(ball(0.0034, 9, 5), s * 0.0105, 0.0170, -0.0482, 0, 0, 0, [1, 1, 0.5])));
+    // Räder: eine gemeinsame Geometrie, Achse lokal Y, größter Radius 0,011
+    const tire = [toyLathe([[0.0062, -0.0035], [0.0095, -0.0035], [0.0107, -0.0028], [0.0108, -0.0012], [0.0101, -0.0009], [0.0101, 0.0009], [0.0108, 0.0012], [0.0107, 0.0028], [0.0095, 0.0035], [0.0062, 0.0035]], 16)];
+    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; tire.push(at(box(0.0022, 0.0022, 0.0008, 0.0002), Math.sin(a) * 0.01058, i % 2 ? 0.0021 : -0.0021, Math.cos(a) * 0.01058, 0, a, 0)); }
+    const rim = [toyLathe([[0, 0.0040], [0.0016, 0.0040], [0.0018, 0.0030], [0.0048, 0.0028], [0.0054, 0.0038], [0.0064, 0.0034], [0.0064, -0.0034], [0.0054, -0.0038], [0.0048, -0.0028], [0.0018, -0.0030], [0.0016, -0.0040], [0, -0.0040]], 10), cyl(0.0016, 0.0016, 0.0086, 6)];
+    for (const y of [-0.0031, 0.0031]) for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; rim.push(toyShade(at(new THREE.CircleGeometry(0.0008, 6).rotateX(y > 0 ? -HP : HP), Math.sin(a) * 0.0032, y, Math.cos(a) * 0.0032), 0.25)); }
+    const first = bake(g, [gummi, white], [tire.map(o => uvProj(o, 45)), rim]);
     parts.wheels = [];
-    for (const [x, z] of [[-0.0215, -0.032], [0.0215, -0.032], [-0.0215, 0.032], [0.0215, 0.032]]) parts.wheels.push(add(g, cyl(0.011, 0.011, 0.007, 12), dark, x, 0.011, z, 0, 0, HP));
-    for (const x of [-0.013, 0.013]) add(g, sph(0.0035, 8, 6), lamp, x, 0.0105, -0.0505);
-    parts.key = new THREE.Group(); parts.key.position.set(0, 0.026, 0.056); g.add(parts.key);
-    add(parts.key, cyl(0.0012, 0.0012, 0.008, 6), yel, 0, 0, -0.003, HP);
-    add(parts.key, box(0.016, 0.005, 0.0016), yel, 0, 0, 0.002);
-    add(parts.key, box(0.004, 0.012, 0.0016), yel, 0, 0, 0.002);
-  } else if (id === 'schnurr') {
-    // grauer Halbellipsoid mit Filzohren, Schnurschwanz und Schlüssel an der Seite
-    const grey = mat(0x9a9aa2, null, { roughness: 0.9 }), felt = mat(0xe8a0a8, null, { roughness: 1 }), dark = mat(0x26262c), eye = mat(0xfff0a0, 0xffe27a), yel = mat(0xf2c230);
-    const body = add(g, new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, HP), grey, 0, 0.004, 0); body.scale.set(0.015, 0.02, 0.03);
-    for (const s of [-1, 1]) add(g, cyl(0.008, 0.008, 0.0016, 10), felt, s * 0.0105, 0.0225, -0.011, 0.3, 0, s * 1.15);
-    add(g, sph(0.003, 8, 6), felt, 0, 0.0085, -0.0298);
-    for (const s of [-1, 1]) add(g, sph(0.002, 8, 6), eye, s * 0.006, 0.0125, -0.0248);
-    for (const s of [-1, 1]) add(g, cyl(0.006, 0.006, 0.004, 10), dark, s * 0.012, 0.006, 0.012, 0, 0, HP);
-    const tail = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.008, 0.028), new THREE.Vector3(0, 0.011, 0.04), new THREE.Vector3(0.007, 0.006, 0.048), new THREE.Vector3(0.004, 0.003, 0.056)]);
-    add(g, new THREE.TubeGeometry(tail, 12, 0.0008, 5), felt);
-    parts.key = new THREE.Group(); parts.key.position.set(0.0155, 0.016, 0.004); g.add(parts.key);
-    add(parts.key, cyl(0.0012, 0.0012, 0.006, 6), yel, 0.002, 0, 0, 0, 0, HP);
-    add(parts.key, box(0.0014, 0.012, 0.005), yel, 0.005, 0, 0);
-  } else if (id === 'hoppel') {
-    // Schaukelpferd: Holzrumpf, zwei Kufen aus Torus-Segmenten, Wollmähne
-    const wood = mat(0xb87a45, null, { roughness: 0.8 }), woodD = mat(0x8a5a30, null, { roughness: 0.8 }), wool = mat(0xe8c85a, null, { roughness: 1 }), red = mat(0xc0473d), dark = mat(0x26262c), eye = mat(0xfff0a0, 0xffe27a);
-    const R = 0.09, arc = 1.7, tube = 0.0045;
-    for (const s of [-1, 1]) {
-      const k = new THREE.Group(); k.position.set(s * 0.021, R + tube, 0); k.rotation.y = HP; g.add(k);
-      add(k, new THREE.TorusGeometry(R, tube, 6, 24, arc), woodD, 0, 0, 0, 0, 0, -HP - arc / 2);
+    for (const z of [-0.032, 0.032]) for (const x of [-0.0215, 0.0215]) {
+      const w = parts.wheels.length ? first.clone() : first; w.position.set(x, 0.011, z); w.rotation.z = HP; g.add(w); parts.wheels.push(w);
     }
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(g, cyl(0.0035, 0.0035, 0.06, 6), wood, sx * 0.02, 0.04, sz * 0.027, sz * -0.12, 0, sx * -0.1);
-    add(g, box(0.04, 0.032, 0.075), wood, 0, 0.078, 0.002);
-    add(g, box(0.042, 0.006, 0.04), red, 0, 0.096, 0.004);
-    add(g, box(0.026, 0.045, 0.026), wood, 0, 0.092, -0.04, 0.5, 0, 0);
-    add(g, box(0.028, 0.028, 0.03), wood, 0, 0.106, -0.056, -0.15, 0, 0);
-    add(g, box(0.02, 0.016, 0.02), woodD, 0, 0.098, -0.076);
-    for (const s of [-1, 1]) add(g, new THREE.ConeGeometry(0.005, 0.014, 6), woodD, s * 0.01, 0.126, -0.05);
-    for (const s of [-1, 1]) add(g, sph(0.0032, 6, 5), eye, s * 0.0145, 0.11, -0.062);
-    for (let i = 0; i < 4; i++) add(g, sph(0.0075, 6, 5), wool, 0, 0.114 - i * 0.0075, -0.052 + i * 0.012);
-    add(g, sph(0.009, 7, 6), wool, 0, 0.088, 0.046);
-    // Kopf nach oben ragt über 0,12: etwas flacher halten
+    parts.key = group(0, 0.026, 0.056);
+    bake(parts.key, brass, [at(cyl(0.0012, 0.0012, 0.010, 8), 0, 0, -0.003, HP), ...SIDES.map(s => at(ring(0.0040, 0.0010, 5, 12), s * 0.0046, 0, 0.002)), box(0.0030, 0.0022, 0.0018)]);
+  } else if (id === 'schnurr') {
+    // Blechmaus im Veloursmantel: schiefe Filzohren, Schnurrhaare, Lederschwanz
+    const grey = mat(0x9a9aa2, null, { roughness: 1, alphaTest: 0.5, ...tex('pluesch') }), felt = mat(0xe8a0a8, null, { roughness: 1, ...tex('filz', 0.5) });
+    const blech = mat(0xd8d8de, null, { roughness: 0.9, metalness: 0.75, ...tex('kratzer') }), dark = mat(0x26262c, null, { roughness: 0.4 });
+    const eye = mat(0xfff0a0, 0xffe27a, { roughness: 0.15 }), thread = mat(0xf4f1ea, null, { roughness: 0.4 }), brass = mat(0xf2c230, null, { roughness: 0.35, metalness: 0.8 });
+    const rows = [[-0.0300, 0.0080, 0.0025, 0.0020, 0.0020], [-0.0240, 0.0080, 0.0075, 0.0065, 0.0040], [-0.0140, 0.0085, 0.0120, 0.0105, 0.0045], [0.0000, 0.0090, 0.0148, 0.0135, 0.0050],
+      [0.0120, 0.0090, 0.0150, 0.0145, 0.0050], [0.0220, 0.0085, 0.0125, 0.0105, 0.0045], [0.0280, 0.0080, 0.0070, 0.0050, 0.0035], [0.0300, 0.0075, 0.0030, 0.0020, 0.0020]];
+    // Ohren: Scheiben schauen nach vorn und außen, das linke knickt ein
+    const ear = (geo, s, front) => at(geo.translate(0, 0, -front), s * 0.0105, 0.0225, -0.011, s < 0 ? 0.12 : 0.3, -s * 0.45, -s * (s < 0 ? 0.5 : 0.3));
+    bake(g, grey, [furShells(toyLoft(rows, { seg: 16, nTop: 2, nBot: 5, sub: 2 }), 2, 0.00035),
+      ...SIDES.map(s => uvProj(ear(cyl(0.0080, 0.0080, 0.0012, 16).rotateX(HP), s, 0), 55))], 4);
+    bake(g, felt, [...SIDES.map(s => ear(cyl(0.0062, 0.0062, 0.0005, 16).rotateX(HP), s, 0.0008)), at(ball(0.0028, 10, 8), 0, 0.0082, -0.0305)].map(o => uvProj(o, 60)));
+    parts.tail = group(0, 0.008, 0.028);
+    bake(parts.tail, felt, [tube([[0, 0, 0], [0, 0.003, 0.010], [0.006, -0.001, 0.018], [0.003, -0.005, 0.026], [-0.003, -0.006, 0.031]], 0.0010, 0.0005, 16, 6), at(ball(0.0013, 6, 5), -0.003, -0.006, 0.031)].map(o => uvProj(o, 60)));
+    const wheel = [];
+    for (const s of SIDES) wheel.push(at(toyLathe([[0, 0.0022], [0.0030, 0.0022], [0.0034, 0.0014], [0.0052, 0.0018], [0.0052, -0.0018], [0.0034, -0.0014], [0.0030, -0.0022], [0, -0.0022]], 14).rotateZ(HP), s * 0.0145, 0.006, 0.012),
+      at(cyl(0.0012, 0.0012, 0.0052, 6).rotateZ(HP), s * 0.0145, 0.006, 0.012));
+    bake(g, blech, [toyLoft(rows.map(([z, yc, hw, , hd]) => [z, yc - hd - 0.0005, Math.max(0.0010, hw * 0.72), 0.0007, 0.0012]), { seg: 12, nTop: 4, nBot: 4 }), ...wheel, at(ring(0.0018, 0.0005, 5, 10), 0.0134, 0.016, 0.004, 0, HP, 0)].map(o => uvProj(o, 30)));
+    const eyeDir = s => [s * 0.75, 0.3, -0.6];
+    bake(g, dark, [...SIDES.map(s => at(ring(0.0052, 0.0008, 5, 16), s * 0.0147, 0.006, 0.012, 0, HP, 0)),
+      ...SIDES.map(s => aim(ring(0.0022, 0.0005, 5, 12).rotateX(HP), [s * 0.0060, 0.0128, -0.0246], eyeDir(s))),
+      ...SIDES.map(s => { const n = toyV3(...eyeDir(s)).normalize(); return at(ball(0.0010, 8, 6), s * 0.0060 + n.x * 0.0016, 0.0128 + n.y * 0.0016, -0.0246 + n.z * 0.0016); })]);
+    bake(g, eye, SIDES.map(s => at(ball(0.0021, 10, 8), s * 0.0060, 0.0128, -0.0246)));
+    const whisk = [];
+    for (const s of SIDES) for (const a of [-0.3, 0, 0.3]) {
+      const d = [s * Math.cos(a) * 0.012, Math.sin(a) * 0.012, -0.0045 + a * 0.004], o = [s * 0.0025, 0.008, -0.0285];
+      whisk.push(tube([o, [o[0] + d[0] * 0.55, o[1] + d[1] * 0.55 + 0.0006, o[2] + d[2] * 0.6], [o[0] + d[0], o[1] + d[1] - 0.002, o[2] + d[2]]], 0.00024, 0.00014, 5, 4));
+    }
+    const seam = [];
+    for (let i = 0; i <= 12; i++) seam.push(loftTop(loftRows(rows), 0.12 + i * 0.063, 0.0006).p);
+    bake(g, thread, [...whisk, stitches(seam, 14, 0.0022)]);
+    parts.key = group(0.0155, 0.016, 0.004);
+    bake(parts.key, brass, [at(cyl(0.0010, 0.0010, 0.008, 8), 0.001, 0, 0, 0, 0, HP), at(ring(0.0040, 0.0010, 6, 14).rotateY(HP), 0.0052, 0, 0, 0, 0, 0, [1, 1.3, 1])]);
+  } else if (id === 'hoppel') {
+    // geschnitztes Schaukelpferd: Holzmaserung, Wollmähne, Sattel und Zaumzeug
+    const holz = () => ({ roughness: 0.6, ...tex('holz', 0.6) });
+    const wood = mat(0xb87a45, null, holz()), woodD = mat(0x8a5a30, null, holz()), dark = mat(0x26262c, null, { roughness: 0.4 });
+    const red = mat(0xc0473d, null, { roughness: 0.8, ...tex('filz', 0.5) }), blue = mat(0x3f6f8e, null, { roughness: 1, side: THREE.DoubleSide, ...tex('filz', 0.5) });
+    const wool = mat(0xe8c85a, null, { roughness: 1, ...tex('filz', 0.5) }), brass = mat(0xf2c230, null, { roughness: 0.35, metalness: 0.8 }), cream = mat(0xf4ead0), eye = mat(0xfff0a0, 0xffe27a, { roughness: 0.15 });
+    const trunk = [[0.046, 0.080, 0.008, 0.010, 0.010], [0.038, 0.080, 0.017, 0.016, 0.016], [0.020, 0.0785, 0.020, 0.0165, 0.0165], [0.000, 0.078, 0.019, 0.015, 0.015], [-0.020, 0.079, 0.0195, 0.017, 0.017], [-0.034, 0.082, 0.016, 0.016, 0.016], [-0.040, 0.084, 0.010, 0.012, 0.012]];
+    const neck = [[-0.026, 0.080, 0.013, 0.012, 0.012], [-0.036, 0.096, 0.011, 0.010, 0.010], [-0.045, 0.110, 0.009, 0.009, 0.008], [-0.049, 0.117, 0.008, 0.007, 0.007]];
+    const head = [[-0.044, 0.116, 0.0105, 0.008, 0.009], [-0.054, 0.113, 0.0115, 0.009, 0.010], [-0.066, 0.104, 0.0095, 0.0075, 0.008], [-0.076, 0.096, 0.008, 0.0065, 0.0065], [-0.081, 0.092, 0.0065, 0.005, 0.005]];
+    const limbs = [toyLoft(trunk, { seg: 14, sub: 2 }), toyLoft(neck, { seg: 14, sub: 2 }), toyLoft(head, { seg: 14, nBot: 3 })];
+    for (const s of SIDES) limbs.push(at(cone(0.0045, 0.012), s * 0.0075, 0.126, -0.046, 0, 0, -s * 0.2, [1, 1, 0.5]));
+    for (const sx of SIDES) for (const sz of SIDES) limbs.push(tube([[sx * 0.014, 0.068, sz * 0.024], [sx * 0.018, 0.045, sz * 0.033], [sx * 0.021, 0.022, sz * 0.040]], 0.0058, 0.0036, 6, 7));
+    bake(g, wood, limbs.map(o => uvProj(o, 28)));
+    // Kufen: Kreisringstück um (0, 0,0945), tiefster Punkt auf dem Boden
+    const runner = () => {
+      const s = new THREE.Shape(), a0 = -HP - 0.85, a1 = -HP + 0.85;
+      s.absarc(0, 0.0945, 0.0945, a0, a1, false); s.absarc(0, 0.0945, 0.0865, a1, a0, true); s.closePath();
+      return new THREE.ExtrudeGeometry(s, { depth: 0.0048, curveSegments: 8, bevelThickness: 0.0006, bevelSize: 0.0006, bevelOffset: -0.0006, bevelSegments: 1 }).translate(0, 0, -0.0024).rotateY(HP);
+    };
+    const kufen = [];
+    for (const s of SIDES) {
+      kufen.push(at(runner(), s * 0.021, 0, 0));
+      for (const e of SIDES) kufen.push(at(cyl(0.0065, 0.0065, 0.0064, 12).rotateZ(HP), s * 0.021, 0.0945 - 0.0905 * Math.cos(0.85), e * 0.0905 * Math.sin(0.85)));
+      kufen.push(at(toyLathe([[0, -0.021], [0.003, -0.021], [0.003, -0.006], [0.0042, 0], [0.003, 0.006], [0.003, 0.021], [0, 0.021]], 8).rotateZ(HP), 0, 0.016, s * 0.045));
+    }
+    bake(g, woodD, kufen.map(o => uvProj(o, 28)));
+    const hooves = [];
+    for (const sx of SIDES) for (const sz of SIDES) hooves.push(at(cyl(0.0042, 0.0048, 0.0062, 10), sx * 0.021, 0.0199, sz * 0.040));
+    bake(g, dark, [...hooves, ...SIDES.map(s => at(ball(0.0012, 6, 4), s * 0.0036, 0.0935, -0.0809)),
+      ...SIDES.map(s => at(ball(0.0015, 8, 6), s * 0.0129, 0.1118, -0.0588, 0, 0, 0, [0.7, 1.1, 0.9]))]);
+    // Sattel: Seitenprofil, in der Breite extrudiert
+    const sp = new THREE.Shape();
+    [[-0.014, 0.0965], [-0.012, 0.103], [-0.004, 0.0995], [0.004, 0.0985], [0.014, 0.100], [0.020, 0.104], [0.023, 0.096], [0.012, 0.0935], [0.000, 0.0925], [-0.008, 0.0945]].forEach(([z, y], i) => (i ? sp.lineTo(z, y) : sp.moveTo(z, y)));
+    const saddle = new THREE.ExtrudeGeometry(sp, { depth: 0.032, bevelThickness: 0.001, bevelSize: 0.001, bevelOffset: -0.001, bevelSegments: 2 }).translate(0, 0, -0.016).rotateY(-HP);
+    const tr = loftRows(trunk);
+    const straps = [];
+    for (const s of SIDES) {
+      straps.push(tube([[s * 0.0086, 0.098, -0.074], [s * 0.014, 0.100, -0.045], [s * 0.010, 0.101, -0.013]], 0.0007, 0.0007, 10, 4),
+        tube([[s * 0.0088, 0.098, -0.074], [s * 0.0122, 0.110, -0.060], [s * 0.0112, 0.1195, -0.048]], 0.0007, 0.0007, 6, 4),
+        ribbon([[s * 0.019, 0.097, 0.002], [s * 0.0208, 0.086, 0.002], [s * 0.0208, 0.072, 0.002]], 0.0028, [s, 0, 0], 0.0006));
+    }
+    bake(g, red, [saddle, drape(tr, 0.0025, 0.0055, -HP, 1.5 * Math.PI, 0.0012, 1, 28), ...straps,
+      at(ring(0.0084, 0.0008, 4, 18), 0, 0.096, -0.0755, -0.67, 0, 0, [1, 0.82, 1]), at(ring(0.0036, 0.0011, 5, 12), 0, 0.0875, 0.0475)].map(o => uvProj(o, 60)));
+    bake(g, blue, [uvProj(drape(tr, -0.017, 0.026, -0.42, Math.PI + 0.42, 0.0008, 8, 16), 60)]);
+    // Mähne und Stirnsträhnen
+    const mane = [], nk = loftRows(neck);
+    for (let i = 0; i < 14; i++) {
+      const u = 0.05 + i * 0.9 / 13, s = i % 2 ? 1 : -1, p = loftTop(nk, u, -0.0006).p, hw = loftAt(neck, neck[0][0] + (neck[3][0] - neck[0][0]) * u)[2], d = 0.014 + (i * 7 % 5) * 0.0015;
+      mane.push(tube([p, [s * (hw * 0.85 + 0.0012), p.y - 0.001, p.z + 0.001], [s * (hw + 0.0014), p.y - d * 0.55, p.z + 0.003], [s * (hw + 0.0008), p.y - d, p.z + 0.0045]], 0.0019, 0.0008, 5, 4));
+    }
+    for (const x of [-0.004, 0, 0.004]) mane.push(tube([[x * 0.5, 0.1235, -0.047], [x, 0.1255, -0.053], [x * 1.8, 0.1215, -0.0585]], 0.0016, 0.0007, 4, 4));
+    bake(g, wool, mane.map(o => uvProj(o, 60)));
+    parts.tail = group(0, 0.088, 0.046);
+    const tail = [];
+    for (let i = 0; i < 7; i++) { const x = (i - 3) * 0.002, e = (i % 3) * 0.002; tail.push(tube([[x * 0.2, 0, -0.001], [x * 0.7, -0.008, 0.012], [x * 1.1, -0.024, 0.018 + e], [x * 1.8, -0.043 + e * 2, 0.015 + e]], 0.0019, 0.0008, 6, 4)); }
+    bake(parts.tail, wool, tail.map(o => uvProj(o, 60)));
+    const metal = [];
+    for (const s of SIDES) {
+      metal.push(at(ring(0.0024, 0.0006, 4, 8).rotateY(HP), s * 0.0092, 0.098, -0.074), at(ring(0.0040, 0.0008, 4, 10).rotateY(HP), s * 0.0208, 0.068, 0.002));
+      for (let i = 0; i < 5; i++) metal.push(at(ball(0.0009, 5, 3), s * 0.0161, 0.0968 + (i === 0 || i === 4 ? 0.001 : 0), -0.0095 + i * 0.0072));
+      for (const e of SIDES) metal.push(at(screw(0.0018), s * 0.024, 0.0134, e * 0.040, 0, 0, -s * HP));
+    }
+    bake(g, brass, metal);
+    const dots = [];
+    for (const s of SIDES) for (let k = -2; k <= 2; k++) dots.push(at(new THREE.CircleGeometry(0.0019, 10).rotateY(s * HP), s * 0.02408, 0.0945 - 0.0905 * Math.cos(k * 0.3), 0.0905 * Math.sin(k * 0.3)));
+    const hem = [];
+    for (const z of [-0.0155, 0.0245]) for (const [a, b] of [[-0.36, 1.15], [Math.PI - 1.15, Math.PI + 0.36]]) {
+      const pts = [], [, yc, hw, hu, hd] = loftAt(tr, z);
+      for (let i = 0; i <= 8; i++) { const f = a + (b - a) * i / 8; pts.push([(hw + 0.0009) * Math.cos(f), yc + ((Math.sin(f) >= 0 ? hu : hd) + 0.0009) * Math.sin(f), z]); }
+      hem.push(stitches(pts, 8, 0.0022, 0.00035, [a < 1 ? 0.8 : -0.8, 0.3, 0]));
+    }
+    const bl = loftTop(head, 0.66, 0.0002).p;
+    bake(g, cream, [...dots, ...hem, at(leaf(0.013, 0.006, 0.0005), bl.x, bl.y, bl.z, -0.68)]);
+    bake(g, eye, SIDES.map(s => at(ball(0.0028, 9, 7), s * 0.0103, 0.112, -0.058)));
   } else if (id === 'watte') {
-    // sitzender Plüschbär: Kugeln, Flicken auf dem Bauch, Knopfaugen
-    const fur = mat(0xb98a5e, null, { roughness: 1 }), cream = mat(0xe8d4a8, null, { roughness: 1 }), patch = mat(0x5f8f9e, null, { roughness: 1 }), dark = mat(0x2a211c), eye = mat(0xfff0a0, 0xffe27a);
-    const body = add(g, sph(0.032, 14, 10), fur, 0, 0.036, 0); body.scale.set(1, 1.1, 0.95);
-    add(g, cyl(0.0125, 0.0125, 0.002, 14), patch, 0, 0.034, -0.0298, HP, 0, 0);
-    add(g, sph(0.026, 14, 10), fur, 0, 0.082, -0.004);
-    for (const s of [-1, 1]) add(g, sph(0.0095, 8, 6), fur, s * 0.02, 0.104, -0.004);
-    add(g, sph(0.0125, 10, 8), cream, 0, 0.077, -0.026);
-    add(g, sph(0.004, 8, 6), dark, 0, 0.081, -0.0375);
-    for (const s of [-1, 1]) add(g, sph(0.0035, 8, 6), eye, s * 0.0105, 0.089, -0.0255);
+    // geflickter Sitzbär: Fellschalen, Flicken, Halsschleife, ein Knopfauge hängt lose
+    const fur = mat(0xb98a5e, null, { roughness: 1, alphaTest: 0.5, ...tex('pluesch') }), cream = mat(0xe8d4a8, null, { roughness: 1, ...tex('filz', 0.5) });
+    const patch = mat(0x5f8f9e, null, { roughness: 1, side: THREE.DoubleSide, ...tex('filz', 0.7) }), dark = mat(0x2a211c, null, { roughness: 0.5 }), thread = mat(0xf4ead0);
+    const eye = mat(0xfff0a0, 0xffe27a, { roughness: 0.2 }), bow = mat(0xc0473d, null, { roughness: 0.8, ...tex('filz', 0.5) });
+    const prof = [[0, 0.004], [0.018, 0.005], [0.029, 0.014], [0.0325, 0.028], [0.030, 0.044], [0.024, 0.058], [0.016, 0.067], [0, 0.070]];
+    const bodyR = y => { let i = 1; while (i < prof.length - 2 && prof[i + 1][1] < y) i++; const [a, b] = prof[i], [c, d] = prof[i + 1]; return a + (c - a) * (y - b) / (d - b); };
+    const belly = (th, y, off) => [Math.sin(th) * (bodyR(y) + off), y, -Math.cos(th) * (bodyR(y) * 0.95 + off)];
+    const soft = [at(toyLathe(prof, 14), 0, 0, 0, 0, 0, 0, [1, 1, 0.95]), at(ball(0.025, 12, 9), 0, 0.083, -0.004, 0, 0, 0, [1.04, 0.94, 0.98])];
+    for (const s of SIDES) soft.push(at(ball(0.0095, 8, 5), s * 0.020, 0.104, -0.004, 0, 0, 0, [1, 1, 0.55]), at(ball(0.013, 9, 6), s * 0.021, 0.0135, -0.030, 0, -s * 0.2, 0, [1, 1, 1.5]));
+    bake(g, fur, soft.map(o => furShells(o, 3, 0.0008)), 4);
     parts.arms = [];
-    for (const s of [-1, 1]) { const a = add(g, sph(0.0105, 8, 6), fur, s * 0.037, 0.05, -0.006); a.scale.set(0.9, 1.7, 0.9); parts.arms.push(a); }
-    for (const s of [-1, 1]) add(g, sph(0.0135, 8, 6), fur, s * 0.02, 0.0125, -0.028);
+    for (const s of SIDES) {
+      const tilt = o => o.rotateZ(s * 0.26).rotateX(0.18);
+      const arm = tilt(toyLathe([[0, 0.010], [0.007, 0.007], [0.0086, 0], [0.0082, -0.012], [0.009, -0.018], [0.0064, -0.0225], [0, -0.024]], 10));
+      const a = bake(g, [fur, cream], [[furShells(arm, 3, 0.0007)], [uvProj(tilt(at(ball(0.0056, 10, 6), 0, -0.0175, -0.0096, 0, 0, 0, [1, 1.05, 0.5])), 60)].map(o => { const c = new Float32Array(o.attributes.position.count * 4).fill(1); o.setAttribute('color', new THREE.BufferAttribute(c, 4)); return o; })], 4);
+      a.position.set(s * 0.037, 0.05, -0.006); parts.arms.push(a);
+    }
+    const felt = [at(ball(0.0125, 12, 8), 0, 0.077, -0.027, 0, 0, 0, [1.1, 0.85, 1])];
+    for (const s of SIDES) felt.push(at(ball(0.0064, 10, 6), s * 0.020, 0.104, -0.0100, 0, 0, 0, [1, 1, 0.35]), at(ball(0.0108, 12, 7), s * 0.0248, 0.0135, -0.0494, 0, -s * 0.2, 0, [1, 1, 0.34]));
+    bake(g, cream, felt.map(o => uvProj(o, 60)));
+    // Flicken liegt auf dem Bauch, leicht verdreht aufgenäht
+    const flick = (u, v, off) => { const a = u * 0.022 - 0.011, b = v * 0.021 - 0.0105, x = a * Math.cos(0.15) - b * Math.sin(0.15), y = a * Math.sin(0.15) + b * Math.cos(0.15); return belly(-x / 0.031, 0.0335 + y, off); };
+    bake(g, patch, [uvProj(patchGeo((u, v) => flick(u, v, 0.0022), 6, 6), 60)]);
+    const sew = [];
+    for (let i = 0; i < 12; i++) {
+      const s = i / 3 | 0, f = (i % 3 + 0.5) / 3, [u, v] = [[f, 0], [1, f], [1 - f, 1], [0, 1 - f]][s], p = flick(u, v, 0.0027), n = [p[0], 0, p[2]];
+      for (const d of [-1, 1]) sew.push(aim(new THREE.CylinderGeometry(0.00038, 0.00038, 0.0036, 3, 1, true), [0, 0, 0], [d, 1, 0]).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(toyV3(0, 0, -1), toyV3(...n).normalize())).translate(...p));
+    }
+    const mouth = [tube([[0, 0.0785, -0.0397], [0, 0.0745, -0.0394]], 0.0005, 0.0005, 2, 4)];
+    for (const s of SIDES) mouth.push(tube([[0, 0.0745, -0.0394], [s * 0.002, 0.0728, -0.0390], [s * 0.0045, 0.0731, -0.0378]], 0.0005, 0.0005, 6, 4));
+    for (const s of SIDES) for (let i = -1; i <= 1; i++) mouth.push(at(box(0.0007, 0.0036, 0.0006, 0.0001), s * 0.025 + i * 0.0042, 0.0188 - Math.abs(i) * 0.0012, -0.0529, 0, -s * 0.2, -i * 0.35));
+    bake(g, thread, [...sew, ...mouth, stitches([0.060, 0.056, 0.052, 0.048].map(y => belly(0, y, 0.0024)), 5, 0.0026, 0.0004, [0, 0.4, -1]),
+      tube([[0.0116, 0.0920, -0.0290], [0.0125, 0.0895, -0.0305], [0.0108, 0.0875, -0.0300]], 0.00035, 0.00035, 6, 4)]);
+    // Knopfaugen mit Kreuzfäden; das rechte ist kleiner und hängt
+    const btn = [], cross = [at(ball(1, 10, 6), 0, 0.081, -0.0388, 0, 0, 0, [0.0048, 0.0032, 0.0032])];
+    for (const s of SIDES) {
+      const k = s > 0 ? 0.86 : 1, p = [s * 0.0108, s > 0 ? 0.0862 : 0.089, -0.029], n = s > 0 ? [0.42, 0.02, -0.9] : [-0.38, 0.16, -0.9], tw = s > 0 ? 0.25 : 0;
+      const q = new THREE.Quaternion().setFromUnitVectors(toyV3(0, 1, 0), toyV3(...n).normalize());
+      btn.push(toyLathe([[0, 0.0008], [0.0024, 0.0008], [0.0030, 0.0016], [0.0037, 0.0010], [0.0037, -0.0012]], 14).scale(k, k, k).applyQuaternion(q).translate(...p));
+      for (const d of [-0.78, 0.78]) cross.push(at(box(0.0038 * k, 0.0005, 0.0008, 0.0001), 0, 0.0012 * k, 0, 0, d + tw, 0).applyQuaternion(q).translate(...p));
+    }
+    bake(g, dark, cross);
+    bake(g, eye, btn);
+    const tie = [at(ring(0.0208, 0.0019, 4, 20).rotateX(HP), 0, 0.0645, -0.003, 0, 0, 0, [1, 1.2, 1]), at(ball(0.0027, 8, 6), 0, 0.0645, -0.0255)];
+    for (const s of SIDES) tie.push(at(ring(0.0050, 0.0015, 4, 10), s * 0.0065, 0.0648, -0.0248, 0, s * 0.3, s * 0.25, [1.15, 0.75, 1]),
+      ribbon([[s * 0.001, 0.063, -0.0262], [s * 0.0035, 0.058, -0.0275], [s * 0.0055, 0.0525, -0.0295]], 0.0032, [0, 0, -1], 0.0006));
+    bake(g, bow, tie.map(o => uvProj(o, 60)));
   } else if (id === 'flatter') {
-    // Holzvogel: Kegelrumpf, zwei Brettflügel an Gelenken, Stoffschwanz
-    const wood = mat(0xd9a566, null, { roughness: 0.7 }), woodD = mat(0xb97a3d, null, { roughness: 0.7 }), cloth = mat(0xc04a4a, null, { roughness: 1, side: THREE.DoubleSide }), beak = mat(0xf2a030), eye = mat(0xfff0a0, 0xffe27a);
-    add(g, new THREE.ConeGeometry(0.016, 0.052, 10), wood, 0, 0.02, 0.006, HP, 0, 0);
-    add(g, sph(0.0115, 10, 8), wood, 0, 0.026, -0.026);
-    add(g, new THREE.ConeGeometry(0.004, 0.012, 6), beak, 0, 0.0245, -0.0395, -HP, 0, 0);
-    for (const s of [-1, 1]) add(g, sph(0.0024, 6, 5), eye, s * 0.0075, 0.0295, -0.0325);
+    // bemalter Ziehvogel: Filzhaube, Brettflügel an Lederscharnieren, Fächerschwanz
+    const holz = () => ({ roughness: 0.5, ...tex('holz', 0.6) });
+    const wood = mat(0xd9a566, null, holz()), woodD = mat(0xb97a3d, null, holz()), breast = mat(0xf4ead0, null, { roughness: 0.9, ...tex('kratzer') });
+    const leather = mat(0x5a3a26, null, { roughness: 0.8 }), cloth = mat(0xc04a4a, null, { roughness: 1, ...tex('filz', 0.5) }), beak = mat(0xf2a030, null, { roughness: 0.35 });
+    const eye = mat(0xfff0a0, 0xffe27a, { roughness: 0.15 }), dark = mat(0x26262c, null, { roughness: 0.3 }), brass = mat(0xf2c230, null, { roughness: 0.35, metalness: 0.8 });
+    const rows = [[0.032, 0.021, 0.004, 0.003, 0.003], [0.022, 0.020, 0.009, 0.007, 0.006], [0.008, 0.019, 0.0135, 0.011, 0.009], [-0.006, 0.019, 0.0145, 0.0115, 0.010],
+      [-0.018, 0.022, 0.012, 0.010, 0.008], [-0.027, 0.0255, 0.0105, 0.0105, 0.008], [-0.034, 0.026, 0.008, 0.007, 0.006], [-0.038, 0.0255, 0.004, 0.0035, 0.003]];
+    const hull = toyLoft(rows, { seg: 16, sub: 2, belly: 1.35 });
+    bake(g, wood, [uvProj(hull.main, 28)]);
+    const rings = SIDES.map(s => at(cyl(0.0036, 0.0036, 0.0007, 14).rotateZ(HP), s * 0.0086, 0.0295, -0.031, 0, s * 0.12, 0));
+    bake(g, breast, [hull.belly, ...rings].map(o => uvProj(o, 30)));
+    const outline = [[0, -0.011], [0.014, -0.013], [0.030, -0.009], [0.038, -0.001], [0.036, 0.005], [0.030, 0.004], [0.027, 0.010], [0.020, 0.008], [0.017, 0.013], [0.009, 0.011], [0.006, 0.013], [0, 0.012]];
     parts.wings = [];
-    for (const s of [-1, 1]) {
-      const wg = new THREE.Group(); wg.position.set(s * 0.011, 0.027, -0.004); g.add(wg);
-      add(wg, box(0.038, 0.002, 0.026), woodD, s * 0.019, 0, 0);
-      add(wg, box(0.012, 0.0024, 0.01), cloth, s * 0.035, 0, 0.004);
+    for (const s of SIDES) {
+      const wg = group(s * 0.011, 0.027, -0.004), sh = new THREE.Shape();
+      outline.forEach(([x, z], i) => (i ? sh.lineTo(s * x, z) : sh.moveTo(s * x, z)));
+      const board = new THREE.ExtrudeGeometry(sh, { depth: 0.0012, bevelThickness: 0.0004, bevelSize: 0.0004, bevelOffset: -0.0004, bevelSegments: 1 }).rotateX(HP).translate(0, 0.0006, 0);
+      const stripes = [0.0034, 0.0068, 0.0102].map(d => ribbon([[0.006, -0.011], [0.014, -0.013], [0.030, -0.009], [0.035, -0.004]].map(([x, z]) => [s * (x - d * 0.15), 0.0011, z + d]), 0.0019, [0, 1, 0], 0.0003));
+      const feathers = [[0.011, 0.007], [0.021, 0.004], [0.030, 0.000]].map(([x, z]) => at(leaf(0.012, 0.0056), s * x, -0.0012, z, 0, s * 0.3, 0));
+      bake(wg, [woodD, breast, cloth], [[uvProj(board, 28)], stripes, feathers.map(o => uvProj(o, 60))]);
       parts.wings.push(wg);
     }
-    add(g, box(0.014, 0.0012, 0.022), cloth, 0, 0.02, 0.04);
-    add(g, box(0.0012, 0.012, 0.02), cloth, 0, 0.022, 0.04);
+    bake(g, leather, SIDES.map(s => at(box(0.008, 0.0007, 0.012, 0.0002), s * 0.011, 0.0284, -0.004, 0, 0, -s * 0.04)));
+    const red = [-0.5, -0.9, -1.3].map(a => at(leaf(0.0095, 0.0048, 0.0009).rotateZ(HP), 0, 0.0338, -0.025, a));
+    for (const s of SIDES) red.push(at(cyl(0.0022, 0.0022, 0.0006, 10).rotateZ(HP), s * 0.0083, 0.0243, -0.0335, 0, s * 0.25, 0));
+    bake(g, cloth, red.map(o => uvProj(o, 60)));
+    parts.tail = group(0, 0.021, 0.030);
+    bake(parts.tail, cloth, [-0.35, 0, 0.35].map(a => uvProj(at(leaf(0.022, 0.0085, 0.0009).rotateX(-0.15), 0, Math.abs(a) ? 0 : 0.0006, -0.001, 0, a, 0), 60)));
+    bake(g, beak, [at(cone(0.0040, 0.011, 8).rotateX(-HP), 0, 0.0252, -0.0415), at(cone(0.0040, 0.011, 8).rotateX(-HP), 0, 0.0227, -0.0405, -0.14, 0, 0, 0.7)]);
+    bake(g, eye, SIDES.map(s => at(ball(0.0024, 10, 8), s * 0.0082, 0.0296, -0.031)));
+    bake(g, dark, SIDES.map(s => at(ball(0.0012, 8, 6), s * 0.0102, 0.0297, -0.0316, 0, 0, 0, [0.6, 1, 1])));
+    const wire = [];
+    for (const s of SIDES) {
+      wire.push(tube([[s * 0.006, 0.0115, 0.004], [s * 0.007, 0.0010, 0.002]], 0.0009, 0.0009, 2, 6));
+      for (const [x, z] of [[-0.0028, -0.004], [0.0028, -0.004], [0, 0.005]]) wire.push(tube([[s * 0.007, 0.0009, 0.002], [s * 0.007 + x, 0.0008, 0.002 + z]], 0.0008, 0.0008, 2, 5));
+      for (const z of [-0.008, 0]) wire.push(at(screw(0.0012), s * 0.0125, 0.02875, z, 0, s * 0.6, 0));
+    }
+    wire.push(at(ring(0.0020, 0.0005, 5, 10).rotateY(HP), 0, 0.0164, -0.026));
+    bake(g, brass, wire);
+    bake(g, cloth, [tube([[0, 0.0148, -0.027], [0.001, 0.007, -0.031], [0.004, 0.0024, -0.034]], 0.0005, 0.0005, 10, 4)]);
+    bake(g, woodD, [uvProj(at(ball(0.0022, 8, 6), 0.004, 0.0022, -0.034), 28)]);
   } else if (id === 'knirsch') {
-    // grüner Gummi-Dino mit Zackenkamm und Klappkiefer
-    const green = mat(0x58b858, null, { roughness: 0.35 }), dark = mat(0x3c8a3c, null, { roughness: 0.35 }), tooth = mat(0xf4f1ea), eye = mat(0xfff0a0, 0xffe27a), spike = mat(0xe0a63a, null, { roughness: 0.4 });
-    const body = add(g, sph(1, 14, 10), green, 0, 0.037, 0.008); body.scale.set(0.02, 0.026, 0.045);
-    add(g, sph(0.018, 12, 8), green, 0, 0.063, -0.04);
-    add(g, box(0.024, 0.008, 0.026), green, 0, 0.058, -0.056);
-    parts.jaw = new THREE.Group(); parts.jaw.position.set(0, 0.052, -0.038); g.add(parts.jaw);
-    add(parts.jaw, box(0.024, 0.006, 0.032), dark, 0, 0, -0.016);
-    for (let i = 0; i < 2; i++) for (const s of [-1, 1]) add(parts.jaw, new THREE.ConeGeometry(0.0018, 0.005, 5), tooth, s * 0.009, 0.005, -0.012 - i * 0.012);
-    for (let i = 0; i < 5; i++) add(g, new THREE.ConeGeometry(0.0055 - i * 0.0004, 0.014, 5), spike, 0, 0.074 - i * 0.002, -0.025 + i * 0.016);
-    parts.eyes = [];
-    for (const s of [-1, 1]) parts.eyes.push(add(g, sph(0.0045, 8, 6), eye, s * 0.01, 0.071, -0.05));
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(g, cyl(0.007, 0.008, 0.02, 8), dark, sx * 0.014, 0.01, sz * 0.022 + 0.005);
-    add(g, new THREE.ConeGeometry(0.012, 0.05, 8), green, 0, 0.03, 0.062, HP, 0, 0);
+    // Quietsch-Dino aus Hohlgummi: Gussnaht, Quietschloch, großer Kopf, Stummelarme
+    const skin = c => mat(c, null, { roughness: 0.35, ...tex('gummi', 0.5) });
+    const green = skin(0x58b858), pale = skin(0xa8d070), dgreen = skin(0x3c8a3c), spike = mat(0xe0a63a, null, { roughness: 0.4 }), black = mat(0x1c1c20, null, { roughness: 0.2 });
+    const blech = mat(0xd8d8de, null, { roughness: 0.9, metalness: 0.75, ...tex('kratzer') }), maul = mat(0x7a2a30, null, { roughness: 0.5 }), tooth = mat(0xf4f1ea, null, { roughness: 0.4 });
+    const eye = mat(0xfff0a0, 0xffe27a, { roughness: 0.15 }), tongue = mat(0xd9707a, null, { roughness: 0.3 });
+    const trunk = [[0.087, 0.004, 0.002, 0.002, 0.002], [0.074, 0.007, 0.0045, 0.0045, 0.004], [0.058, 0.016, 0.008, 0.008, 0.007], [0.040, 0.028, 0.013, 0.012, 0.011], [0.022, 0.036, 0.0185, 0.017, 0.015],
+      [0.004, 0.039, 0.020, 0.0185, 0.017], [-0.012, 0.043, 0.0175, 0.016, 0.014], [-0.022, 0.051, 0.0135, 0.012, 0.011], [-0.028, 0.058, 0.0115, 0.010, 0.009]];
+    const skull = [[-0.026, 0.064, 0.012, 0.010, 0.008], [-0.036, 0.066, 0.0145, 0.012, 0.009], [-0.048, 0.064, 0.0135, 0.010, 0.007], [-0.060, 0.061, 0.011, 0.007, 0.005], [-0.068, 0.059, 0.008, 0.004, 0.004]];
+    const hull = toyLoft(trunk, { seg: 20, sub: 2, belly: 0.8 }), tr = loftRows(trunk), sk = loftRows(skull);
+    const flesh = [hull.main, toyLoft(skull, { seg: 16, nBot: 4, sub: 2 })], arms = [], claws = [];
+    for (const s of SIDES) {
+      flesh.push(at(ball(0.005, 8, 6), s * 0.0092, 0.0754, -0.047, 0, 0, s * 0.42, [1.3, 0.65, 1.45]),
+        at(ball(0.011, 12, 8), s * 0.0145, 0.026, 0.012, 0, 0, 0, [0.8, 1.2, 1.1]), at(cyl(0.0062, 0.0075, 0.014, 10), s * 0.0165, 0.009, 0.010), at(ball(1, 10, 6), s * 0.017, 0.004, 0.002, 0, 0, 0, [0.008, 0.004, 0.012]));
+      arms.push(tube([[s * 0.012, 0.045, -0.015], [s * 0.0172, 0.0405, -0.022], [s * 0.0165, 0.0355, -0.030]], 0.0040, 0.0025, 8, 7), at(ball(0.0027, 8, 6), s * 0.0165, 0.0355, -0.030));
+      for (const d of [-1, 0, 1]) claws.push(at(cone(0.0012, 0.004, 5).rotateX(-HP), s * 0.017 + d * 0.0042, 0.0016, -0.0105 + Math.abs(d) * 0.0012, 0, -d * 0.2, 0));
+      for (const d of [-1, 1]) claws.push(at(cone(0.0009, 0.0036, 5).rotateX(-2.2), s * 0.0165 + d * 0.0016, 0.034, -0.0322));
+    }
+    for (const s of SIDES) flesh.push(at(ball(0.0052, 8, 6), s * 0.0098, 0.0535, -0.0355, 0, 0, 0, [0.8, 1, 1.1]));   // Backen am Kiefergelenk
+    // Gussnaht mit unregelmäßigem Grat
+    const rnd = seeded(3);
+    for (const [path, under] of [[tr, false], [tr, true], [sk, false], [sk, true]]) {
+      const pts = [], rr = Array.from({ length: 25 }, () => 0.00035 * (0.7 + rnd() * 0.7));
+      for (let i = 0; i <= 16; i++) pts.push(loftTop(path, i / 16, 0, under).p);
+      flesh.push(tube(pts, u => rr[Math.round(u * 24)], 0, 24, 4));
+    }
+    bake(g, green, [...flesh, ...arms].map(o => uvProj(shadeY(o, 0.006, 0.014, 0.25), 45)));
+    bake(g, pale, [uvProj(shadeY(hull.belly, 0.006, 0.014, 0.25), 45)]);
+    bake(g, dgreen, [0.35, 0.45, 0.55, 0.65, 0.75].map(u => { const z = loftTop(tr, u).p.z; return uvProj(drape(tr, z - 0.0022, z + 0.0022, HP - 0.95, HP + 0.95, 0.0005, 2, 12), 45); }));
+    const plates = [[sk, 0.25, 0.0055], [tr, 0.92, 0.008], [tr, 0.78, 0.010], [tr, 0.64, 0.011], [tr, 0.50, 0.009], [tr, 0.36, 0.007], [tr, 0.22, 0.005]].map(([path, u, h]) => {
+      const { p, n } = loftTop(path, u);
+      return at(cone(0.45 * h, h, 4).rotateY(HP / 2).scale(0.4, 1, 1.25).translate(0, h / 2 - 0.0006, 0), p.x, p.y, p.z, Math.atan2(n.z, n.y));
+    });
+    bake(g, spike, [...plates, ...claws]);
+    const hole = loftTop(tr, (0.087 - 0.006) / 0.115, 0.0004, true).p;
+    bake(g, black, [...SIDES.map(s => at(ball(1, 8, 6), s * 0.0129, 0.071, -0.0533, 0, -s * 0.72, 0, [0.0009, 0.0028, 0.0013])),
+      ...SIDES.map(s => at(ball(0.0012, 6, 4), s * 0.0038, 0.0628, -0.0672)), at(cyl(0.0018, 0.0018, 0.0006, 12), 0, hole.y, hole.z)]);
+    bake(g, blech, [uvProj(at(ring(0.0025, 0.0006, 5, 12).rotateX(HP), 0, hole.y - 0.0002, hole.z), 30)]);
+    bake(g, maul, [at(box(0.019, 0.0012, 0.030), 0, 0.0558, -0.050), at(ball(1, 10, 6), 0, 0.054, -0.030, 0, 0, 0, [0.008, 0.005, 0.004])]);
+    const upper = [];
+    for (const s of SIDES) {
+      for (let i = 0; i < 4; i++) upper.push(at(cone(0.0015, 0.0044, 5).rotateX(Math.PI), s * (0.0095 - i * 0.0009), 0.0548, -0.041 - i * 0.0067));
+      upper.push(at(cone(0.0018, 0.0064, 5).rotateX(Math.PI), s * 0.0055, 0.0535, -0.0662));
+    }
+    bake(g, tooth, upper);
+    parts.eyes = SIDES.map(s => bake(g, eye, [ball(0.0045, 12, 8)]));
+    parts.eyes.forEach((o, i) => o.position.set(SIDES[i] * 0.010, 0.071, -0.050));
+    parts.jaw = group(0, 0.052, -0.038);
+    const jaw = [[0.010, 0.001, 0.0085, 0.003, 0.0045], [0.002, 0, 0.012, 0.003, 0.005], [-0.012, -0.001, 0.0125, 0.003, 0.005], [-0.024, -0.001, 0.0095, 0.0025, 0.004], [-0.031, 0, 0.006, 0.002, 0.0025]];
+    bake(parts.jaw, green, [uvProj(toyLoft(jaw, { seg: 12, nTop: 4 }), 45)]);
+    const lower = [];
+    for (const s of SIDES) for (let i = 0; i < 3; i++) lower.push(at(cone(0.0014, 0.0040, 5), s * (0.0095 - i * 0.0018), 0.0036, -0.008 - i * 0.009));
+    bake(parts.jaw, tooth, lower);
+    bake(parts.jaw, tongue, [at(ball(1, 10, 6), 0, 0.0024, -0.014, 0, 0, 0, [0.0068, 0.0020, 0.012])]);
   }
   return { group: g, mats, parts };
 }
@@ -7895,19 +8376,22 @@ function animateToy(toy, dt) {
   if (toy.id === 'flitz') {
     for (const w of p.wheels) w.rotation.x -= moved / 0.011;
     p.key.rotation.z += dt * (toy.wakeT > 0 ? 18 : 2 + 5 * wind);
-    if (mov) m.position.y += Math.sin(t * 40) * 0.0002;
+    if (mov) { m.position.y += Math.sin(t * 40) * 0.0002; m.rotation.z = Math.sin(t * 40) * 0.006; }   // Blech klappert
   } else if (toy.id === 'schnurr') {
     p.key.rotation.x += dt * (toy.wakeT > 0 ? 18 : 3 + 8 * wind);
     if (mov) m.rotation.z = Math.sin(toy.dist * 160) * 0.08;
+    if (p.tail) p.tail.rotation.y = mov ? Math.sin(toy.dist * 160) * 0.35 : Math.sin(t * 1.5) * 0.08;
   } else if (toy.id === 'hoppel') {
     const air = !toy.body.onGround;
     m.rotation.x = air ? THREE.MathUtils.clamp(-toy.body.vel.y * 0.05, -0.25, 0.25) : Math.sin(toy.dist * 45) * 0.12 * (mov ? 1 : 0) + Math.sin(t * 2) * 0.01;
     if (toy.charge > 0) { const c = toy.charge / TOYC.hopCharge; m.scale.y = 1 - 0.16 * c; m.rotation.x = 0.2 * c; }
+    if (p.tail) p.tail.rotation.x = -m.rotation.x * 1.5 + Math.sin(t * 2) * 0.03;
   } else if (toy.id === 'watte') {
     if (mov) m.rotation.z = Math.sin(toy.dist * 55) * 0.07;
     toy.swing = Math.max(0, (toy.swing || 0) - dt);
     const sw = toy.swing > 0 ? Math.sin((0.25 - toy.swing) / 0.25 * Math.PI) * 1.6 : 0;
-    p.arms[0].rotation.x = -sw; p.arms[1].rotation.x = -sw;
+    // die Arme hängen an der Schulter: positive Drehung schlägt die Pfoten nach vorn
+    for (let i = 0; i < 2; i++) { p.arms[i].rotation.x = sw; p.arms[i].rotation.z = mov ? 0 : (i ? -1 : 1) * Math.sin(t * 2) * 0.05; }
   } else if (toy.id === 'flatter') {
     const air = !toy.body.onGround;
     toy.flap += dt * (air ? (toy.vy > 0.1 ? 22 : 12) : 3);
@@ -7915,11 +8399,13 @@ function animateToy(toy, dt) {
     p.wings[0].rotation.z = -f; p.wings[1].rotation.z = f;
     m.rotation.x = air ? THREE.MathUtils.clamp(-(toy.vy || 0) * 0.9, -0.5, 0.5) : 0;
     if (air && Math.sin(toy.flap) > 0.97 && toy.ridden) sfx.flap();
+    if (p.tail) p.tail.rotation.x = air ? -0.25 - m.rotation.x * 0.5 : Math.sin(t * 3) * 0.05;
   } else if (toy.id === 'knirsch') {
     toy.jaw = Math.max(0, toy.jaw - dt * 4);
     let ja = 0.05 + toy.jaw * 0.5;
     if (toy.phaseName === 'tele') ja = 0.3 + Math.sin(t * 45) * 0.28;
-    p.jaw.rotation.x = ja;
+    p.jaw.rotation.x = -ja;   // die Kieferspitze zeigt nach −Z: negativ klappt nach unten auf
+    m.scale.y = 1 - 0.05 * toy.jaw;   // Gummi staucht beim Biss
     if (mov) m.rotation.z = Math.sin(toy.dist * 60) * 0.06;
     if (toy.angry) { const em = p.eyes[0].material; em.emissive.setHex(0xff2a2a); em.color.setHex(0xff3030); }
   }
