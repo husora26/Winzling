@@ -1,0 +1,108 @@
+{
+ "connections": [
+  {
+   "from": "winzling_0",
+   "from_port": 0,
+   "to": "export_0",
+   "to_port": 0
+  },
+  {
+   "from": "winzling_0",
+   "from_port": 1,
+   "to": "export_1",
+   "to_port": 0
+  },
+  {
+   "from": "winzling_0",
+   "from_port": 2,
+   "to": "export_2",
+   "to_port": 0
+  }
+ ],
+ "label": "Graph",
+ "name": "putz",
+ "node_position": {
+  "x": 0,
+  "y": 0
+ },
+ "parameters": {},
+ "type": "graph",
+ "nodes": [
+  {
+   "name": "winzling_0",
+   "type": "shader",
+   "node_position": {
+    "x": 0,
+    "y": 0
+   },
+   "parameters": {},
+   "seed_int": 0,
+   "shader_model": {
+    "name": "Putz-Mikrodetail",
+    "shortdesc": "Putz-Mikrodetail",
+    "longdesc": "Winzling: Putz-Mikrodetail",
+    "global": "float wz_h(vec2 p) { p = fract(p * vec2(0.1031, 0.1030) + 0.137); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 57.31); }\nfloat wz_n(vec2 uv, vec2 s, float k) {\n\tvec2 p = uv * s; vec2 i = floor(p); vec2 f = fract(p); f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);\n\tvec2 a = mod(i, s) + k; vec2 b = mod(i + 1.0, s) + k;\n\treturn mix(mix(wz_h(a), wz_h(vec2(b.x, a.y)), f.x), mix(wz_h(vec2(a.x, b.y)), wz_h(b), f.x), f.y);\n}\nfloat wz_f(vec2 uv, vec2 s, float k) {\n\treturn wz_n(uv, s, k) * 0.5 + wz_n(uv, s * 2.0, k + 7.0) * 0.25 + wz_n(uv, s * 4.0, k + 13.0) * 0.15 + wz_n(uv, s * 8.0, k + 29.0) * 0.1;\n}\nvec2 wz_r(vec2 i, float k) { float a = 6.28318 * wz_h(i + k); return vec2(cos(a), sin(a)); }\nfloat wz_g(vec2 uv, vec2 s, float k) {   // Gradientenrauschen um 0,5\n\tvec2 p = uv * s; vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);\n\tfloat a = dot(wz_r(mod(i, s), k), f); float b = dot(wz_r(mod(i + vec2(1.0, 0.0), s), k), f - vec2(1.0, 0.0));\n\tfloat c = dot(wz_r(mod(i + vec2(0.0, 1.0), s), k), f - vec2(0.0, 1.0)); float d = dot(wz_r(mod(i + 1.0, s), k), f - 1.0);\n\treturn 0.5 + 0.7 * mix(mix(a, b, u.x), mix(c, d, u.x), u.y);\n}\n// Mikrodetail: x = H\u00f6he, y = Helligkeit (0,5 = unver\u00e4ndert), z = Rauheit\nvec3 wz_holz(vec2 uv, float seed) {   // 4 cm ge\u00f6ltes Eichenholz, Faser l\u00e4ngs x\n\tfloat z = wz_f(uv, vec2(2.0, 6.0), 3.0 + seed) - 0.5;\n\tvec2 q = uv + vec2(0.0, z * 0.05);\n\tfloat f = wz_n(q, vec2(6.0, 160.0), 5.0) * 0.5 + wz_n(q, vec2(14.0, 256.0), 9.0) * 0.5;\n\tfloat ring = 0.5 + 0.5 * sin(6.28318 * (uv.y * 7.0 + z * 2.6));\n\tfloat p = 0.0;\n\tfor (int i = 0; i < 3; i++) { float g = float(i); vec2 s = vec2(7.0 + 3.0 * g, 48.0 + 26.0 * g); vec2 c = q * s; c.x += wz_h(vec2(mod(floor(c.y), s.y), 60.0 + g)); vec2 id = mod(floor(c), s); vec2 l = fract(c) - 0.5;\n\t\tfloat len = 0.18 + 0.3 * wz_h(id + g * 19.0); float an = step(0.72, wz_h(id + 71.0 + g)) * (0.25 + 0.75 * ring);\n\t\tp = max(p, an * (1.0 - smoothstep(0.7, 1.0, length(vec2(l.x / len, l.y / 0.3))))); }\n\tfloat kratz = smoothstep(0.965, 1.0, wz_n(vec2(uv.x + uv.y * 2.0, uv.y), vec2(3.0, 190.0), 33.0)) * 0.25;\n\tfloat h = 0.7 + 0.14 * ring + 0.16 * f - 0.6 * p - kratz;\n\tfloat b = 0.5 + 0.1 * (0.5 - ring) + 0.22 * (f - 0.5) - 0.26 * p + 0.1 * z + kratz * 0.3;\n\treturn vec3(h, b, clamp(0.42 + 0.45 * p + 0.14 * f - 0.1 * ring, 0.0, 1.0));\n}\nvec3 wz_teppich(vec2 uv, float seed) {   // 8 x 8 Schlingen aus gezwirntem Garn (Raster wie im Spiel, jede zweite Reihe versetzt)\n\tvec3 o = vec3(0.05, 0.16, 0.9); vec2 g = uv * 8.0;\n\tfor (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {\n\t\tfloat ry = floor(g.y) + float(j); float vs = mod(ry, 2.0) * 0.5; float rx = floor(g.x - vs) + float(i); vec2 id = mod(vec2(rx, ry), 8.0);\n\t\tvec2 c = vec2(rx + 0.5 + vs, ry + 0.5) + (vec2(wz_h(id + 3.0), wz_h(id + 8.0)) - 0.5) * 0.22;\n\t\tfloat a = (wz_h(id + 15.0) - 0.5) * 0.95; vec2 d = g - c; d = vec2(cos(a) * d.x + sin(a) * d.y, cos(a) * d.y - sin(a) * d.x);\n\t\tfloat e = dot(d / vec2(0.68, 0.6), d / vec2(0.68, 0.6)); if (e > 1.0) continue;\n\t\tfloat hoch = 0.78 + 0.3 * wz_h(id + 27.0); float k = sqrt(1.0 - e) * hoch;\n\t\tfloat zwirn = 0.5 + 0.5 * sin(d.x * 21.0 + d.y * 15.0 + wz_h(id) * 6.0); float haar = wz_n(uv + vec2(0.0, a * 0.02), vec2(128.0, 128.0), id.x + id.y * 8.0);\n\t\tfloat h = k * (0.84 + 0.16 * zwirn) + 0.07 * haar;\n\t\tif (h > o.x) o = vec3(h, 0.2 + 0.33 * k + 0.11 * zwirn * k + 0.12 * (haar - 0.5) + 0.12 * (wz_h(id + 40.0) - 0.5), 0.92 - 0.25 * k * zwirn);\n\t}\n\treturn o;\n}\nvec3 wz_putz(vec2 uv, float seed) {   // 3 cm feiner Reibeputz mit Rollerstruktur\n\tfloat a = wz_g(uv, vec2(7.0, 7.0), 4.0); float b = wz_g(uv, vec2(17.0, 17.0), 11.0); float c = wz_g(uv, vec2(41.0, 41.0), 17.0); float d = wz_g(uv, vec2(97.0, 97.0), 23.0);\n\tfloat korn = smoothstep(0.66, 0.86, wz_g(uv, vec2(31.0, 31.0), 31.0)); float loch = smoothstep(0.76, 0.86, wz_g(uv, vec2(19.0, 19.0), 47.0));\n\tfloat h = 0.3 * a + 0.34 * smoothstep(0.25, 0.75, b) + 0.2 * c + 0.07 * d + 0.12 * korn - 0.14 * loch;\n\treturn vec3(clamp(h + 0.1, 0.0, 1.0), clamp(0.5 + 0.4 * (h - 0.45), 0.0, 1.0), 0.85);\n}\nvec3 wz_stoff(vec2 uv, float seed) {   // Leinwandbindung, 16 x 16 F\u00e4den, ungleich dick, mit abstehenden Fasern\n\tvec2 g = uv * 16.0; vec2 id = mod(floor(g), 16.0); vec2 f = fract(g) - 0.5; float o = mod(id.x + id.y, 2.0);\n\tfloat dx = 0.44 + 0.1 * (wz_h(vec2(id.x, 71.0)) - 0.5); float dy = 0.44 + 0.1 * (wz_h(vec2(id.y, 83.0)) - 0.5);\n\tfloat ku = sqrt(max(0.0, 1.0 - (f.x * f.x) / (dx * dx))) * (o > 0.5 ? 0.72 + 0.28 * cos(f.y * 3.14159) : 0.72 - 0.4 * cos(f.y * 3.14159));\n\tfloat sch = sqrt(max(0.0, 1.0 - (f.y * f.y) / (dy * dy))) * (o > 0.5 ? 0.72 - 0.4 * cos(f.x * 3.14159) : 0.72 + 0.28 * cos(f.x * 3.14159));\n\tbool oben = ku > sch; float h = max(ku, sch); float laengs = oben ? f.y : f.x; float quer = oben ? f.x : f.y;\n\tfloat zw = 0.5 + 0.5 * sin((laengs * 1.0 + quer * 1.3) * 26.0); float haar = wz_n(uv, vec2(180.0, 180.0), oben ? 3.0 : 9.0);\n\tfloat ton = oben ? wz_h(vec2(id.x, 5.0)) : wz_h(vec2(id.y, 6.0));\n\treturn vec3(h * (0.88 + 0.12 * zw) + 0.05 * haar, 0.24 + 0.32 * h + 0.07 * zw * h + 0.13 * (ton - 0.5) + 0.12 * (haar - 0.5), 0.9 - 0.2 * h);\n}\n",
+    "code": "",
+    "instance": "",
+    "inputs": [],
+    "parameters": [],
+    "outputs": [
+     {
+      "type": "f",
+      "f": "wz_putz($uv, 0.0).x",
+      "shortdesc": "Ausgang"
+     },
+     {
+      "type": "f",
+      "f": "wz_putz($uv, 0.0).y",
+      "shortdesc": "Ausgang"
+     },
+     {
+      "type": "f",
+      "f": "wz_putz($uv, 0.0).z",
+      "shortdesc": "Ausgang"
+     }
+    ]
+   }
+  },
+  {
+   "name": "export_0",
+   "type": "export",
+   "node_position": {
+    "x": 400,
+    "y": 0
+   },
+   "parameters": {
+    "size": 11,
+    "format": 0,
+    "suffix": "putz_hoehe"
+   }
+  },
+  {
+   "name": "export_1",
+   "type": "export",
+   "node_position": {
+    "x": 400,
+    "y": 160
+   },
+   "parameters": {
+    "size": 11,
+    "format": 0,
+    "suffix": "putz_hell"
+   }
+  },
+  {
+   "name": "export_2",
+   "type": "export",
+   "node_position": {
+    "x": 400,
+    "y": 320
+   },
+   "parameters": {
+    "size": 11,
+    "format": 0,
+    "suffix": "putz_rau"
+   }
+  }
+ ]
+}
