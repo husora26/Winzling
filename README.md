@@ -10,7 +10,7 @@ Winzling ist ein Erkundungsspiel: Du startest im „Lager“ (dem Startpunkt), s
 | --- | --- |
 | W A S D | Laufen (Shift: Rennen) |
 | Maus | Umschauen, Linksklick schießt |
-| Leertaste | Springen (kurz tippen: niedrig, halten: hoch). An einer Kante gedrückt halten: hochziehen. In der Luft halten: Löwenzahnschirm. Am Seil: loslassen. Mit Gleiter: Tipp in der Luft klappt ihn auf und zu |
+| Leertaste | Springen (kurz tippen: niedrig, halten: hoch). An einer Kante gedrückt halten: hochziehen. In der Luft noch einmal: Doppelsprung. Danach halten: Löwenzahnschirm. Am Seil: loslassen. Mit Gleiter: nach dem Doppelsprung tippen klappt ihn auf und zu |
 | E oder rechte Maustaste | Enterhaken werfen (ab Kapitel 2), am Seil erneut drücken: lösen |
 | W / S am Seil | Einholen / Nachlassen, A D schwingen |
 | V | Ego-Sicht oder Außenansicht (Mausrad zoomt) |
@@ -27,7 +27,7 @@ Auf dem Handy (die Knöpfe zeigen Symbole, nur die gerade nutzbaren sind sichtba
 | Links unten ziehen | Laufen (Stick). Ganz außen halten: Rennen, der Ring wird gelb |
 | Sonst auf dem Bild wischen | Umsehen, schnelles Wischen dreht weiter |
 | Feuer | Schießen; Finger dabei ziehen dreht die Sicht |
-| Sprung | Kurz tippen: niedrig, halten: hoch. An Kanten hochziehen, am Seil loslassen. In der Luft halten: Schirm; mit Gleiter tippen: auf und zu |
+| Sprung | Kurz tippen: niedrig, halten: hoch. An Kanten hochziehen, am Seil loslassen. In der Luft noch einmal: Doppelsprung. Danach halten: Schirm; mit Gleiter tippen: auf und zu |
 | Haken | Enterhaken (erscheint, sobald du ihn hast) |
 | Laden / Waffe | Nachladen (bei angebrochenem Magazin) / Waffe wechseln (ab zwei Waffen) |
 | Wecken | Neben einem Spielzeug: wecken, aufsteigen, absteigen |
