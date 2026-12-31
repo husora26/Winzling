@@ -766,9 +766,18 @@ body {
             </div>
             <div class="tabpanel" role="tabpanel" id="pan-set-snd" aria-labelledby="tab-set-snd" hidden>
               <div class="field">
-                <label class="lbl" for="set-vol">Lautstärke</label>
+                <label class="lbl" for="set-vol">Gesamtlautstärke</label>
                 <div class="ruler"><input type="range" id="set-vol" min="0" max="100" step="1" value="80"><output id="set-vol-out" for="set-vol">80</output></div>
               </div>
+              <div class="field">
+                <label class="lbl" for="set-mus">Musik</label>
+                <div class="ruler"><input type="range" id="set-mus" min="0" max="100" step="1" value="70"><output id="set-mus-out" for="set-mus">70</output></div>
+              </div>
+              <div class="field">
+                <label class="lbl" for="set-sfx">Effekte</label>
+                <div class="ruler"><input type="range" id="set-sfx" min="0" max="100" step="1" value="100"><output id="set-sfx-out" for="set-sfx">100</output></div>
+              </div>
+              <label class="toggle"><input type="checkbox" id="set-voice" checked> Erzählstimme</label>
               <label class="toggle"><input type="checkbox" id="set-mute"> Stumm</label>
             </div>
             <div class="tabpanel" role="tabpanel" id="pan-set-ctl" aria-labelledby="tab-set-ctl" hidden>
@@ -1004,6 +1013,7 @@ body {
 </div>
 <div class="toast-note" id="menu-toast" role="status" aria-live="polite" hidden></div>
 
+<script src="klang.js" async onerror="window.WINZLING_KLANG=null"></script>
 <script type="importmap">
 {
   "imports": {
@@ -2029,7 +2039,10 @@ function buildFurniture(solidRoot, decoRoot, W, D, H, o = {}) {
   decoRoot.updateWorldMatrix(true, true);
   const ao = mergeInto(decoRoot, decals);
   if (ao) { ao.castShadow = false; ao.userData.noDepth = true; }
-  return { rugMat };
+  // Lage des Teppichs für die Schrittklänge (nur gemerkt, die Geometrie bleibt)
+  const ra = FURN_ANCHORS.mitte, [rx, rz] = ra.to(W, D);
+  const rugRect = { x0: rx + s * (0.1 - 0.8 - ra.x), x1: rx + s * (0.1 + 0.8 - ra.x), z0: rz + s * (0.45 - 0.55 - ra.z), z1: rz + s * (0.45 + 0.55 - ra.z) };
+  return { rugMat, rugRect };
 }
 
 function buildDemoRoom() {
@@ -2041,7 +2054,7 @@ function buildDemoRoom() {
   const floorMat = detailMat(M(0xffffff, { map: woodTex, roughness: 0.6 }), 'holz', { amp: [0.22, 0.5, 0.35] });
   const wallMat = detailMat(M(0xffffff, { map: wallTex, roughness: 0.95 }), 'putz');
   buildShell(solid, deco, W, D, H, { floor: floorMat, wallMat, ceil: detailMat(M(0xf5f0e6, { roughness: 0.95, emissive: 0x24201a }), 'putz') });
-  buildFurniture(solid, deco, W, D, H);
+  const { rugRect } = buildFurniture(solid, deco, W, D, H);
   const sun = buildLights(deco, W, D, H, { mood: 'abend' });
   // Wandblende: unsichtbar hinter der Rückwand, wirft Schatten – die Sonne kommt nur durchs Fenster
   const blind = new THREE.MeshBasicMaterial({ colorWrite: false });
@@ -2053,7 +2066,7 @@ function buildDemoRoom() {
   deco.add(aoShell(W, D, H));
   // inner: begehbarer Bereich innerhalb der Fußleisten (für Gegner- und Krümel-Platzierung)
   const inner = new THREE.Box3(new THREE.Vector3(-W / 2 + 0.08, -0.02, -D / 2 + 0.08), new THREE.Vector3(W / 2 - 0.08, H, D / 2 - 0.08));
-  return { root, solid, inner, spawn: new THREE.Vector3(0.1, 0.01, 0.6), spawnYaw: Math.PI * 0.85, name: 'Demo-Zimmer', sun };
+  return { root, solid, inner, spawn: new THREE.Vector3(0.1, 0.01, 0.6), spawnYaw: Math.PI * 0.85, name: 'Demo-Zimmer', sun, rugRect };
 }
 
 // ---------------- Kollisions-Geometrie bauen ----------------
@@ -2547,7 +2560,8 @@ function addImpact(at, color) {
 
 // ---------------- Ton ----------------
 // Einstellungen (winzling.settings): Lautstärke, Empfindlichkeit, Y-Achse. Alle Klänge laufen über einen Master-Gain.
-const SETTINGS_DEFAULT = { v: 1, volume: 80, muted: false, sens: 1, touch: 1, invertY: false, aimAssist: true, autoFire: true, btnScale: 1, lefty: false };
+// Echte Klänge, Musik und Erzählstimme kommen aus klang.js (tools/klang_bauen.py, docs/SPEC-klang.md); fehlt etwas, spielt der Synthesizer.
+const SETTINGS_DEFAULT = { v: 1, volume: 80, muted: false, sens: 1, touch: 1, invertY: false, aimAssist: true, autoFire: true, btnScale: 1, lefty: false, music: 70, sfx: 100, voice: true };
 const settings = { ...SETTINGS_DEFAULT };
 let actx = null, masterGain = null;
 const masterLevel = () => (settings.muted ? 0 : Math.pow(settings.volume / 100, 2));
@@ -2561,14 +2575,14 @@ function applyMaster() {
 }
 function audio() {
   if (!actx) {
-    try { actx = new AudioContext(); masterGain = actx.createGain(); masterGain.gain.value = masterLevel(); masterGain.connect(actx.destination); } catch { actx = null; masterGain = null; }
+    try { actx = new AudioContext(); masterGain = actx.createGain(); masterGain.gain.value = masterLevel(); masterGain.connect(actx.destination); klang.busse(); } catch { actx = null; masterGain = null; }
   }
   return actx;
 }
 function blip(type, f0, f1, dur, vol = 0.12, noise = false) {
   const a = audio(); if (!a) return;
   const t = a.currentTime;
-  const g = a.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); g.connect(masterGain);
+  const g = a.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); g.connect(klang.sfxBus);
   if (noise) {
     const buf = a.createBuffer(1, a.sampleRate * dur, a.sampleRate); const d = buf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -2617,9 +2631,389 @@ function boomSound(size = 1) {
   const s = a.createBufferSource(); s.buffer = boomNoise; s.playbackRate.value = 1.2 - Math.min(0.6, size * 0.25);
   const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(2600, t); f.frequency.exponentialRampToValueAtTime(180, t + 0.35);
   const g = a.createGain(); g.gain.value = 0.32 * v;
-  s.connect(f); f.connect(g); g.connect(masterGain); s.start(t);
+  s.connect(f); f.connect(g); g.connect(klang.sfxBus); s.start(t);
   blip('sine', 90, 40, 0.3 + size * 0.08, 0.3 * v);
 }
+
+// ---------- Echte Klänge (klang.js) ----------
+// Graph: Quelle → [Panner] → einzelBus → sfxBus; Schleifen → loopBus → sfxBus; Sprache → sprachBus;
+// Musik: Media-Element → Stück-Gain → Kanal-Gain (Blende) → duckGain → musikBus. Alles → masterGain.
+const KLANG_ZUERST = ['ui_klick', 'shoot', 'gummi', 'klammer', 'murmel', 'knall', 'brause', 'reload', 'schritt_teppich', 'schritt_holz', 'hit', 'bounce', 'pop', 'hurt', 'boom_klein', 'boom_gross'];
+const klangBytes = b64 => { const t = atob(b64), a = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) a[i] = t.charCodeAt(i); return a; };
+const pegelKurve = v => Math.pow(v / 100, 2);
+const klemme = (x, a, b) => Math.min(b, Math.max(a, x));
+const klang = {
+  daten: null, sfxBus: null, einzelBus: null, loopBus: null, sprachBus: null, musikBus: null, duckGain: null,
+  baenke: {}, liste: [], loops: {}, fehlt: new Set(), zaehler: { echt: {}, synth: {} }, verlauf: [], bereit: false, laedt: false, pcm: 0,
+  duckStand: { wert: 1, halteBis: 0, ende: 0 },
+  gesagt: new Set(), sprachKette: Promise.resolve(), sprachGen: 0, sprachSrc: null,
+  kanaele: null, urls: {}, stueck: null, faktor: 1, musikFrei: false, stilleGespielt: false, siegAus: false,
+  kampf: false, kampfT: 0, kampfSeit: 0, hpAlt: 100, verborgen: false, lief: [], hoererPos: new THREE.Vector3(), ohren: null,
+
+  zaehl(art, key) { this.zaehler[art][key] = (this.zaehler[art][key] || 0) + 1; },
+  busse() {
+    const g = (ziel, wert = 1) => { const n = actx.createGain(); n.gain.value = wert; n.connect(ziel); return n; };
+    this.sfxBus = g(masterGain, pegelKurve(settings.sfx));
+    this.einzelBus = g(this.sfxBus); this.einzelBus.channelCount = 2; this.einzelBus.channelCountMode = 'explicit';
+    this.loopBus = g(this.sfxBus);
+    this.sprachBus = g(masterGain);
+    this.musikBus = g(masterGain, pegelKurve(settings.music));
+    this.duckGain = g(this.musikBus);
+    if (/[?&]debug=1/.test(location.search)) {   // Pegelmesser für Tests: Effekte ohne Schleifen und Musik
+      const teil = actx.createChannelSplitter(2); this.einzelBus.connect(teil);
+      this.ohren = [0, 1].map(i => { const a = actx.createAnalyser(); a.fftSize = 2048; teil.connect(a, i); return a; });
+    }
+    this.laden();
+  },
+
+  // ----- Laden: dekodiert erst, wenn es einen AudioContext gibt, ein Klang nach dem anderen -----
+  async laden() {
+    this.daten = this.daten || window.WINZLING_KLANG || null;
+    if (!this.daten || !actx || this.laedt) return;
+    this.laedt = true;
+    const sfxDaten = this.daten.sfx || {}, rang = k => { const i = KLANG_ZUERST.indexOf(k); return i < 0 ? KLANG_ZUERST.length : i; };
+    for (const key of Object.keys(sfxDaten).sort((a, b) => rang(a) - rang(b))) {
+      try {
+        const d = sfxDaten[key], puffer = [];
+        for (const b64 of d.d) puffer.push(await actx.decodeAudioData(klangBytes(b64).buffer));
+        for (const p of puffer) this.pcm += p.length * p.numberOfChannels * 4;
+        this.baenke[key] = { puffer, vol: d.vol ?? 1, max: d.max ?? 3, abstand: d.abstand ?? 40, pitch: d.pitch ?? 0.06, loop: !!d.loop, L: d.L, letzte: -1, zuletzt: -1e9 };
+      } catch (e) { this.fehlt.add(key); console.warn('Klang nicht lesbar:', key, e?.message || e); }
+    }
+    this.bereit = true;
+  },
+
+  // ----- Effekte -----
+  // Gibt false zurück, wenn es den Puffer nicht gibt: dann spielt der Synthesizer
+  spiel(key, ...a) {
+    let pos = null, vol = 1, tempo = 1, ref = 0.15, boom = false;
+    if (key === 'boom') {
+      const size = a[0] ?? 1; pos = a[1]; boom = true; ref = 0.35;
+      this.absenken(size >= 1 ? 0.45 : 0.7, size >= 1 ? 0.25 : 0, size >= 1 ? 0.9 : 0.5);
+      key = size < 1 ? 'boom_klein' : 'boom_gross'; vol = Math.min(1.4, 0.6 + 0.35 * size); tempo = 1.15 - 0.1 * size;
+    } else if (key === 'roar') { tempo = 1.15 - 0.3 * (a[0] ?? 0.5); pos = a[1]; }
+    else if (key === 'landung') vol = klemme(-(a[0] ?? -2.5) / 2.5, 0.4, 1);
+    else if (a[0]?.isVector3) pos = a[0];
+    const b = this.baenke[key];
+    if (!actx || !b?.puffer.length) return false;
+    this.zaehl('echt', key);
+    if (b.loop) { this.schleife(key, typeof a[0] === 'number' ? a[0] : 1, a[1] ?? 1); return true; }
+    const jetzt = performance.now();
+    if (this.verborgen || jetzt - b.zuletzt < b.abstand) return true;
+    let abstandGain = 1, d = 0;
+    if (pos) { this.hoerer(); d = this.hoererPos.distanceTo(pos); if (d > 4) return true; }
+    b.zuletzt = jetzt;
+    let i = Math.floor(Math.random() * b.puffer.length);
+    if (i === b.letzte && b.puffer.length > 1) i = (i + 1 + Math.floor(Math.random() * (b.puffer.length - 1))) % b.puffer.length;
+    b.letzte = i;
+    // Stimmen begrenzen: erst je Schlüssel, dann insgesamt (die Schleifen zählen mit)
+    const eigene = this.liste.filter(s => s.key === key);
+    if (eigene.length >= b.max) this.stoppe(eigene[0]);
+    const grenze = isTouch ? 16 : 24;
+    while (this.liste.length && this.liste.length + Object.keys(this.loops).length >= grenze) this.stoppe(this.liste[0]);
+
+    const src = actx.createBufferSource(), g = actx.createGain(), knoten = [src, g];
+    src.buffer = b.puffer[i];
+    src.playbackRate.value = tempo * (1 + (Math.random() - 0.5) * 2 * b.pitch);
+    let ende = g, panner = null;
+    src.connect(g);
+    if (pos) {
+      if (boom && state.world?.collider && worldBetween(this.hoererPos, pos)) {   // verdeckt: dumpf und halb so laut
+        const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; ende.connect(f); ende = f; knoten.push(f); abstandGain *= 0.5;
+      }
+      if (this.liste.filter(s => s.panner).length < 8) {
+        panner = actx.createPanner();
+        panner.panningModel = 'equalpower'; panner.distanceModel = 'inverse'; panner.refDistance = ref; panner.rolloffFactor = 1.4; panner.maxDistance = 4;
+        if (panner.positionX) { panner.positionX.value = pos.x; panner.positionY.value = pos.y; panner.positionZ.value = pos.z; } else panner.setPosition(pos.x, pos.y, pos.z);
+        ende.connect(panner); ende = panner; knoten.push(panner);
+      } else abstandGain *= 0.15 / Math.max(0.15, d);
+    }
+    g.gain.value = b.vol * vol * abstandGain;
+    ende.connect(this.einzelBus);
+    const s = { key, src, g, panner };
+    src.onended = () => { const k = this.liste.indexOf(s); if (k >= 0) this.liste.splice(k, 1); for (const n of knoten) n.disconnect(); };
+    this.liste.push(s);
+    this.verlauf.push({ key, rate: src.playbackRate.value, variante: i }); if (this.verlauf.length > 64) this.verlauf.shift();
+    src.start();
+    return true;
+  },
+  stoppe(s) {   // in 15 ms ausblenden
+    const i = this.liste.indexOf(s); if (i >= 0) this.liste.splice(i, 1);
+    const t = actx.currentTime;
+    try { s.g.gain.cancelScheduledValues(t); s.g.gain.setValueAtTime(s.g.gain.value, t); s.g.gain.linearRampToValueAtTime(0, t + 0.015); s.src.stop(t + 0.02); } catch { /* schon zu Ende */ }
+  },
+  stimmen(key) { return key ? this.liste.filter(s => s.key === key).length + (this.loops[key] ? 1 : 0) : this.liste.length + Object.keys(this.loops).length; },
+
+  // ----- Schleifen: nahtlos zwischen 0,1 s und 0,1 s + L -----
+  // Gibt true zurück, wenn es den Puffer gibt
+  schleife(key, stark, tempo = 1) {
+    const b = this.baenke[key];
+    let s = this.loops[key];
+    if (stark > 0) {
+      if (!actx || !b?.puffer.length) return false;
+      const t = actx.currentTime;
+      if (!s) {
+        const src = actx.createBufferSource(), g = actx.createGain();
+        src.buffer = b.puffer[0]; src.loop = true; src.loopStart = 0.1; src.loopEnd = 0.1 + (b.L || b.puffer[0].duration - 0.2);
+        g.gain.value = 0; src.connect(g); g.connect(this.loopBus); src.start(0, 0.1);
+        s = this.loops[key] = { src, g, aus: 0 };
+      }
+      clearTimeout(s.aus); s.aus = 0;
+      s.g.gain.setTargetAtTime(stark * b.vol, t, 0.05); s.src.playbackRate.setTargetAtTime(tempo, t, 0.05);
+    } else if (s && !s.aus) {
+      s.g.gain.setTargetAtTime(0, actx.currentTime, 0.04);
+      s.aus = setTimeout(() => this.schleifeStopp(key), 300);
+    }
+    return !!b?.puffer.length;
+  },
+  schleifeStopp(key) {
+    const s = this.loops[key]; if (!s) return;
+    clearTimeout(s.aus); delete this.loops[key];
+    const t = actx.currentTime;
+    try { s.g.gain.cancelScheduledValues(t); s.g.gain.setValueAtTime(s.g.gain.value, t); s.g.gain.linearRampToValueAtTime(0, t + 0.015); s.src.stop(t + 0.02); } catch { /* egal */ }
+  },
+
+  // ----- Raum: Hörer an der Kamera -----
+  hoerer() {
+    if (!actx) return;
+    const c = activeCam, p = this.hoererPos, l = actx.listener;
+    c.getWorldPosition(p);
+    const v = c.getWorldDirection(klangVor), u = klangHoch.set(0, 1, 0).applyQuaternion(c.getWorldQuaternion(klangQ));
+    if (l.positionX) {
+      l.positionX.value = p.x; l.positionY.value = p.y; l.positionZ.value = p.z;
+      l.forwardX.value = v.x; l.forwardY.value = v.y; l.forwardZ.value = v.z; l.upX.value = u.x; l.upY.value = u.y; l.upZ.value = u.z;
+    } else { l.setPosition(p.x, p.y, p.z); l.setOrientation(v.x, v.y, v.z, u.x, u.y, u.z); }   // ältere Safari
+  },
+
+  // ----- Absenken: es gilt der kleinste Wert, die Rückkehr startet neu -----
+  absenken(wert, halten, zurueck, loops = false) {
+    if (!actx || !this.duckGain) return;
+    const t = actx.currentTime, d = this.duckStand;
+    if (t < d.ende) { wert = Math.min(wert, d.wert); halten = Math.max(halten, d.halteBis - t - 0.03); }
+    d.wert = wert; d.halteBis = t + 0.03 + halten; d.ende = d.halteBis + zurueck;
+    const rampe = (g, w) => { const v = g.value; g.cancelScheduledValues(0); g.setValueAtTime(v, t); g.linearRampToValueAtTime(w, t + 0.03); g.setValueAtTime(w, d.halteBis); g.linearRampToValueAtTime(1, d.ende); };
+    rampe(this.duckGain.gain, wert);
+    if (loops) rampe(this.loopBus.gain, 0.6);
+  },
+
+  // ----- Erzählstimme: jede Zeile einmal pro Sitzung, nacheinander, erst beim Auslösen dekodiert -----
+  sprich(key) {
+    const d = this.daten?.sprache?.[key];
+    if (!settings.voice || !d || !actx || this.gesagt.has(key)) return;
+    this.gesagt.add(key); this.zaehl('echt', key);
+    const gen = this.sprachGen;
+    this.sprachKette = this.sprachKette.then(async () => {
+      if (gen !== this.sprachGen) return;
+      const buf = await actx.decodeAudioData(klangBytes(d.d).buffer);
+      if (gen !== this.sprachGen) return;
+      const src = actx.createBufferSource(), bytes = buf.length * buf.numberOfChannels * 4;
+      src.buffer = buf; src.connect(this.sprachBus);
+      this.pcm += bytes; this.sprachSrc = src;
+      this.absenken(0.45, buf.duration + 0.27, 0.4, true);
+      await new Promise(res => { src.onended = res; src.start(); setTimeout(res, (buf.duration + 1) * 1000); });
+      src.disconnect(); this.pcm -= bytes; if (this.sprachSrc === src) this.sprachSrc = null;
+    }).catch(e => console.warn('Sprachzeile nicht lesbar:', key, e?.message || e));
+  },
+  schweig() { this.sprachGen++; try { this.sprachSrc?.stop(); } catch { /* egal */ } },
+
+  // ----- Musik: drei Media-Elemente, Überblendung statt loop -----
+  kanaeleBauen() {
+    if (this.kanaele || !actx) return;
+    this.kanaele = [0, 1, 2].map(() => {
+      const k = { el: new Audio(), stueck: null, rolle: 'frei', ende: 0, wecker: 0, g: null, sg: null, von: 0, nach: 0, t0: 0, dauer: 0 };
+      k.el.preload = 'auto';
+      try {
+        const src = actx.createMediaElementSource(k.el);
+        k.sg = actx.createGain(); k.g = actx.createGain(); k.g.gain.value = 0;
+        src.connect(k.sg); k.sg.connect(k.g); k.g.connect(this.duckGain);
+      } catch (e) { k.g = k.sg = null; console.warn('Musik ohne Absenken:', e?.message || e); }
+      k.el.addEventListener('ended', () => {
+        if (k.rolle !== 'an') return;
+        if (this.daten.musik[k.stueck].loop) this.blende(k.stueck, 0.05); else this.siegAus = true;
+      });
+      return k;
+    });
+  },
+  url(st) { return this.urls[st] || (this.urls[st] = URL.createObjectURL(new Blob([klangBytes(this.daten.musik[st].d)], { type: 'audio/mpeg' }))); },
+  blendWert(k) {   // Stand der Blende (0 bis 1), gerechnet
+    if (!k.dauer) return k.nach;
+    const x = klemme((performance.now() / 1000 - k.t0) / k.dauer, 0, 1) * Math.PI / 2;
+    return k.nach > k.von ? k.von + (k.nach - k.von) * Math.sin(x) : k.nach + (k.von - k.nach) * Math.cos(x);
+  },
+  rampe(k, von, nach, sek) {   // gleich laut: sin beim Einblenden, cos beim Ausblenden
+    Object.assign(k, { von, nach, dauer: sek, t0: performance.now() / 1000 });
+    if (!k.g) return;
+    const t = actx.currentTime, kurve = new Float32Array(33);
+    for (let i = 0; i < 33; i++) { const x = i / 32 * Math.PI / 2; kurve[i] = nach > von ? von + (nach - von) * Math.sin(x) : nach + (von - nach) * Math.cos(x); }
+    try { k.g.gain.cancelScheduledValues(0); k.g.gain.setValueCurveAtTime(kurve, t, sek); }
+    catch { try { k.g.gain.cancelScheduledValues(0); k.g.gain.setValueAtTime(von, t); k.g.gain.linearRampToValueAtTime(nach, t + sek); } catch { k.g.gain.value = nach; } }
+  },
+  kanalFrei(k) {
+    clearTimeout(k.wecker); k.el.pause(); k.rolle = 'frei'; k.dauer = 0; k.von = k.nach = 0;
+    if (k.g) { k.g.gain.cancelScheduledValues(0); k.g.gain.value = 0; }
+  },
+  start(k) {
+    if (this.verborgen || !pegelKurve(settings.music)) return;
+    if (!k.g) k.el.volume = 0;
+    k.el.play()?.catch(() => { /* ohne Geste: die nächste holt es nach */ });
+  },
+  blende(st, sek) {
+    const d = this.daten?.musik?.[st];
+    this.stueck = st;
+    if (!d || !this.kanaele) return;
+    let k = this.kanaele.find(c => c.rolle === 'frei');
+    if (!k) { k = this.kanaele.filter(c => c.rolle === 'aus').sort((a, b) => this.blendWert(a) - this.blendWert(b))[0] || this.kanaele[0]; this.kanalFrei(k); }
+    for (const o of this.kanaele) if (o.rolle === 'an') {
+      const v = this.blendWert(o);
+      o.rolle = 'aus'; o.ende = performance.now() + sek * 1000; clearTimeout(o.wecker);
+      this.rampe(o, v, 0, sek);
+      o.wecker = setTimeout(() => { if (o.rolle === 'aus') this.kanalFrei(o); }, sek * 1000 + 60);
+    }
+    k.rolle = 'an'; k.stueck = st;
+    try {
+      const u = this.url(st); if (k.el.src !== u) k.el.src = u;
+      k.el.currentTime = 0.05;
+    } catch (e) { console.warn('Musik bleibt aus:', e?.message || e); k.rolle = 'frei'; return; }
+    if (k.sg) k.sg.gain.value = d.vol;
+    this.rampe(k, 0, 1, sek);
+    this.start(k);
+    this.weckerStellen(k);
+  },
+  // zusätzlich zur Prüfung je Bild: ein Wecker auf den Schleifenpunkt, falls die Bildrate einbricht
+  weckerStellen(k) {
+    const d = this.daten.musik[k.stueck];
+    if (!d.loop) return;
+    clearTimeout(k.wecker);
+    k.wecker = setTimeout(() => { if (k.rolle !== 'an') return; this.schleifePruefen(); if (k.rolle === 'an') this.weckerStellen(k); }, Math.max(200, (d.dauer - 1.6 - k.el.currentTime) * 1000));
+  },
+  schleifePruefen() {
+    const k = this.kanaele?.find(c => c.rolle === 'an'); if (!k) return;
+    const d = this.daten.musik[k.stueck];
+    if (d.loop && !k.el.paused && k.el.currentTime >= d.dauer - 1.6) this.blende(k.stueck, 1.5);
+  },
+  musikPegel() {
+    if (!actx || !this.musikBus) return;
+    const g = this.musikBus.gain, ziel = pegelKurve(settings.music) * this.faktor, t = actx.currentTime;
+    g.cancelScheduledValues(0);
+    if (!ziel || actx.state !== 'running') g.value = ziel; else { g.setValueAtTime(g.value, t); g.setTargetAtTime(ziel, t, 0.08); }
+    if (!pegelKurve(settings.music)) for (const k of this.kanaele || []) { if (k.rolle === 'aus') this.kanalFrei(k); else k.el.pause(); }
+  },
+  musikTakt() {
+    if (!this.daten?.musik || !this.kanaele) return;
+    const m = state.mode;
+    if (m !== 'won') this.siegAus = false;
+    let st, f = 1, sek = 1.2;
+    if (m === 'menu' || m === 'foto' || m === 'calib') st = 'menu';
+    else if (m === 'won') { st = this.siegAus ? 'menu' : 'sieg'; if (this.siegAus) f = 0.6; else sek = 0.3; }
+    else if (m === 'paused') { st = this.stueck || 'erkunden'; f = 0.4; }
+    else {
+      st = this.kampf ? 'kampf' : 'erkunden';
+      sek = this.kampf ? 0.6 : this.stueck === 'kampf' ? 2.5 : 1.2;
+      if (m === 'dead' || state.respawnT > 0) f = 0.5;
+    }
+    if (st !== this.stueck || !this.kanaele.some(c => c.rolle === 'an')) this.blende(st, sek);
+    if (f !== this.faktor) { this.faktor = f; this.musikPegel(); }
+    this.schleifePruefen();
+    const jetzt = performance.now();
+    for (const k of this.kanaele) {
+      if (k.rolle === 'aus' && jetzt >= k.ende) this.kanalFrei(k);
+      else if (k.rolle === 'an' && k.el.paused && !k.el.ended) this.start(k);
+      if (!k.g && k.rolle !== 'frei') { try { k.el.volume = klemme(this.blendWert(k) * this.daten.musik[k.stueck].vol * pegelKurve(settings.music) * this.faktor * masterLevel(), 0, 1); } catch { k.el.muted = true; } }
+    }
+  },
+
+  // ----- Takt: einmal pro Bild -----
+  takt(dt) {
+    if (!actx) return;
+    const m = state.mode;
+    if (m === 'play') {   // Kampf: 6 s nach dem letzten Anlass, mindestens 8 s am Stück
+      if (state.hp < this.hpAlt || enemies.some(e => e.alarm > 0 && e.pos.distanceTo(state.pos) < 0.8) || bossToy()) this.kampfT = 6;
+      this.hpAlt = state.hp;
+      if (this.kampfT > 0 && !this.kampf) { this.kampf = true; this.kampfSeit = 0; }
+      if (this.kampf) { this.kampfT -= dt; this.kampfSeit += dt; if (this.kampfT <= 0 && this.kampfSeit >= 8) this.kampf = false; }
+    }
+    this.hoerer();
+    const imSpiel = m === 'play' || m === 'paused' || m === 'dead' || m === 'won';
+    const h = imSpiel && state.world ? klemme((state.pos.y - state.world.floorY - 0.35) / 0.9, 0, 1) : 0;
+    this.schleife('raum', imSpiel ? 1 - 0.4 * h : 0);
+    this.schleife('hoehe', h);
+    const wind = m === 'play' && glide.on;
+    this.schleife('gleiter_wind', wind ? klemme(glide.v / 0.6, 0, 1) : 0, wind ? 0.85 + 0.35 * klemme((glide.v - 0.2) / 0.75, 0, 1) : 1);
+    this.musikTakt();
+  },
+  modus(m) {
+    if (!actx) return;
+    if (m !== 'play') {
+      this.schleifeStopp('motor'); this.schleifeStopp('gleiter_wind');
+      for (const s of [...this.liste]) if (/^(schritt_|fussel_|boss_schritt)/.test(s.key)) this.stoppe(s);
+    }
+    if (m === 'menu' || m === 'foto' || m === 'calib') this.schweig();
+    if (m !== 'play' && m !== 'paused') { this.kampf = false; this.kampfT = 0; }
+    this.takt(0);
+  },
+  regler() {
+    if (!actx) return;
+    const g = this.sfxBus.gain, ziel = pegelKurve(settings.sfx);
+    g.cancelScheduledValues(0);
+    if (!ziel || actx.state !== 'running') g.value = ziel; else { g.setValueAtTime(g.value, actx.currentTime); g.setTargetAtTime(ziel, actx.currentTime, 0.02); }
+    if (!settings.voice) this.schweig();
+    this.musikPegel(); this.musikTakt();
+  },
+
+  // ----- Lebenszyklus -----
+  // Erste Geste (und jede weitere, wenn der Kontext angehalten wurde): Kontext und Media-Elemente freischalten
+  geste() {
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+    const a = audio(); if (!a || this.verborgen) return;
+    if (a.state !== 'running') a.resume().catch(() => { });
+    if (!this.stilleGespielt) { this.stilleGespielt = true; const s = a.createBufferSource(); s.buffer = a.createBuffer(1, 1, a.sampleRate); s.connect(a.destination); s.start(); }
+    this.daten = this.daten || window.WINZLING_KLANG || null;
+    if (this.musikFrei || !this.daten?.musik?.menu) return;
+    this.musikFrei = true;
+    this.kanaeleBauen();
+    this.takt(0);
+    for (const k of this.kanaele) {
+      if (k.rolle !== 'frei') continue;
+      k.el.src = this.url('menu'); k.el.muted = true;
+      const fertig = () => { if (k.rolle === 'frei') k.el.pause(); k.el.muted = false; };
+      k.el.play()?.then(fertig).catch(() => { k.el.muted = false; this.musikFrei = false; });
+    }
+  },
+  verbergen() {
+    if (!actx || this.verborgen) return;
+    this.verborgen = true;
+    this.lief = (this.kanaele || []).filter(k => !k.el.paused);
+    for (const k of this.lief) k.el.pause();
+    actx.suspend().catch(() => { });
+  },
+  zeigen() {
+    if (!actx || !this.verborgen) return;
+    this.verborgen = false;
+    actx.resume().catch(() => { });
+    for (const k of this.lief) if (k.rolle !== 'frei') k.el.play()?.catch(() => { });
+  },
+
+  // ----- Debug (window.__winzling.klang) -----
+  get quelle() { return this.daten || window.WINZLING_KLANG ? 'klang' : 'synth'; },
+  get fehlend() { return [...this.fehlt]; },
+  get duck() { return this.duckGain ? this.duckGain.gain.value : 1; },
+  get pcmBytes() { return this.pcm; },
+  get schleifen() { return Object.keys(this.loops); },
+  get musik() {
+    return { stueck: this.stueck, kanaele: (this.kanaele || []).map(k => ({ stueck: k.stueck, rolle: k.rolle, gain: k.g ? k.g.gain.value : this.blendWert(k), zeit: k.el.currentTime, laeuft: !k.el.paused })) };
+  },
+  pegel() {
+    if (!this.ohren) return null;
+    const [links, rechts] = this.ohren.map(a => { const d = new Float32Array(a.fftSize); a.getFloatTimeDomainData(d); return Math.sqrt(d.reduce((n, v) => n + v * v, 0) / d.length); });
+    return { links, rechts };
+  },
+};
+const klangVor = new THREE.Vector3(), klangHoch = new THREE.Vector3(), klangQ = new THREE.Quaternion();
+for (const typ of ['pointerdown', 'touchend', 'keydown']) document.addEventListener(typ, () => klang.geste(), true);
+document.addEventListener('visibilitychange', () => (document.hidden ? klang.verbergen() : klang.zeigen()));
+addEventListener('pagehide', () => klang.verbergen());
+addEventListener('pageshow', () => { if (!document.hidden) klang.zeigen(); });
+for (const id of ['menu', 'pause', 'win']) document.getElementById(id).addEventListener('click', e => { if (e.target.closest('.btn, .tab, .card')) { audio(); sfx.ui_klick(); } });
 
 // ---------------- HUD ----------------
 let toastTimer = 0;
@@ -2706,7 +3100,7 @@ let demoWorld = null;
 function getDemoWorld() {
   if (!demoWorld) {
     const d = buildDemoRoom();
-    demoWorld = { root: d.root, collidable: d.solid, inner: d.inner, spawn: d.spawn, spawnYaw: d.spawnYaw, name: d.name, kind: 'demo', floorY: 0, sun: d.sun };
+    demoWorld = { root: d.root, collidable: d.solid, inner: d.inner, spawn: d.spawn, spawnYaw: d.spawnYaw, name: d.name, kind: 'demo', floorY: 0, sun: d.sun, rugRect: d.rugRect };
   }
   return demoWorld;
 }
@@ -2736,6 +3130,7 @@ function startGame(fresh = false) {
   activeCam = playCam;
   orbit.enabled = false;
   setMode('play');
+  if (fresh) klang.sprich('v_start');
   if (sv && sv.done.length) toast(w.name, 'Fortschritt geladen. Du startest im Lager.', 3);
   else toast(w.name, 'Sammle die Glitzersplitter und zerstöre das Fusselnest.', 3.5);
 }
@@ -2763,6 +3158,7 @@ function setMode(m) {
   $('touch').hidden = !(isTouch && m === 'play');
   if (m === 'foto') { $('foto-title').focus({ preventScroll: true }); }
   if (m !== 'play') { engineStop(); resetTouchInput(); }
+  klang.modus(m);
   if (m !== 'play' && document.pointerLockElement) document.exitPointerLock();
 }
 
@@ -3266,7 +3662,7 @@ function attachHook() {
   hook.L = hkChest.distanceTo(hook.anchor);
   hook.retract = true; hook.progT = 0; hook.progD = hook.L; hook.blockT = 0;
   if (glide.on) closeGlide();
-  state.gliding = false; sfx.hookHit();
+  state.gliding = false; sfx.hookHit(hook.anchor);
 }
 function releaseHook(impulse) {
   if (hook.s === 'idle') return;
@@ -3352,7 +3748,7 @@ function openGlide(bvh) {
   noAirJump();
   glide.on = true; glide.heading = state.yaw; glide.stallT = 0; glide.rate = 0;
   glide.v = THREE.MathUtils.clamp(Math.hypot(state.vel.x, state.vel.z) + 0.4, 0.4, GLIDER.speed);
-  state.gliding = false; sfx.pick();
+  state.gliding = false; sfx.gleiter_auf();
 }
 function closeGlide() {
   if (!glide.on) return;
@@ -3453,6 +3849,7 @@ function stepPlayer(h) {
   if (state.jumpQueued && (state.onGround || (state.coyote && state.airT < 0.07 && state.vel.y <= 0))) {
     state.vel.y = P.jump; state.onGround = false; state.jumpQueued = false; state.jumpBuf = 0;
     state.coyote = false; state.jumpCut = true; state.jumpY = state.pos.y; state.chute = false;
+    sfx.sprung();
   } else if (state.jumpQueued && !state.onGround) state.chute = true;
   // Gleiter: Tipp in der Luft klappt auf und zu
   const inUp = updraftLift(state.pos) > 0;
@@ -3477,11 +3874,23 @@ function stepPlayer(h) {
   const term = state.gliding ? P.glideTerminal : P.terminal;
 
   hdv.set((move.x * speed * airControl + state.vel.x) * h, 0, (move.z * speed * airControl + state.vel.z) * h);
-  const wasGround = state.onGround, vyBefore = state.vel.y;
+  const wasGround = state.onGround, vyBefore = state.vel.y, px = state.pos.x, pz = state.pos.z;
   stepBody(bvh, playerBody, hdv, h, term);
-  if (!wasGround && state.onGround && vyBefore < -1.0) blip('sine', 120, 60, 0.08, 0.06);
+  schrittZaehlen(px, pz);
+  if (!wasGround && state.onGround && vyBefore < -1.0) sfx.landung(vyBefore);
   if (!wasGround && state.onGround && vyBefore < -0.6) { addPuff(state.pos, 0xd8cfba, 8, 0.0008, 0.03); state.landT = 0.15; }
   state.fallSpeed = -state.vel.y;
+}
+
+// Schritte: nach 11 mm Weg am Boden (Rennen 14 mm), auf dem Teppich anders als auf Holz
+function schrittZaehlen(px, pz) {
+  if (!state.onGround || !state.moving) return;
+  state.weg = (state.weg || 0) + Math.hypot(state.pos.x - px, state.pos.z - pz);
+  if (state.weg < (state.sprinting ? 0.014 : 0.011)) return;
+  state.weg = 0;
+  const p = state.pos, r = state.world.rugRect;
+  if (r && p.x >= r.x0 && p.x <= r.x1 && p.z >= r.z0 && p.z <= r.z1 && p.y - state.world.floorY < 0.008) sfx.schritt_teppich();
+  else sfx.schritt_holz();
 }
 
 // Landung: die Kamera sackt 1,2 mm ein und federt in 0,15 s zurück
@@ -3658,7 +4067,7 @@ function spawnGuards(nest, fill) {
 function destroyNest(o, at) {
   completeObjective(o);
   addPuff(o.pos.clone().add(new THREE.Vector3(0, 0.01, 0)), 0xb6aebf, 40, 0.002, 0.12);
-  sfx.pop();
+  sfx.pop(o.pos);
   for (const e of [...enemies]) if (e.nest === o) { addPuff(e.pos, 0xb6aebf, 12, 0.0012, 0.06); removeEnemy(e); }
   toysOnNestDestroyed(o);
   for (let i = 0; i < 3; i++) {
@@ -3742,6 +4151,8 @@ function stepEnemies(dt) {
     if (dHome > 1.0 || e.pos.y < e.home.y - 0.35) { relocateHome(e); }
     const near = (lt || dist < 0.6) && Math.abs(to.y) < 0.15 && state.respawnT <= 0;
     const alert = near || e.alarm > 0;
+    if (alert && !e.warAlert && performance.now() - (e.schreckT ?? -1e9) >= 4000) { e.schreckT = performance.now(); sfx.fussel_alarm(e.pos); }
+    e.warAlert = alert;
     let mode = 'patrol';
     if (e.returning) { if (dHome < 0.12) e.returning = false; else mode = 'return'; }
     if (!e.returning && alert) { if (dHome > 0.9) { e.returning = true; e.alarm = 0; mode = 'return'; } else mode = 'chase'; }
@@ -3782,6 +4193,9 @@ function stepEnemies(dt) {
       if (state.hp <= 0) die();
     }
   }
+  // Gemurmel: die 3 nächsten Gegner innerhalb 0,7 m, je alle 2,5 bis 5 s
+  const nah = enemies.filter(e => e.spawnT <= 0 && e.pos.distanceTo(playerCenter) < 0.7).sort((a, b) => a.pos.distanceToSquared(playerCenter) - b.pos.distanceToSquared(playerCenter));
+  for (const e of nah.slice(0, 3)) if ((e.lautT = (e.lautT ?? rand(0.5, 3)) - dt) <= 0) { e.lautT = rand(2.5, 5); sfx.fussel_laut(e.pos); }
   // Nachschub: solange das Nest lebt, alle 12 s eine Wache, wenn der Spieler 0,15 bis 1,5 m entfernt ist
   for (const o of state.world.objectives || []) {
     if (o.type !== 'nest' || o.done || !o.guarded) continue;
@@ -3801,6 +4215,7 @@ function die() {
   if (state.carrying) { state.carrying.mesh.visible = true; state.carrying = null; }
   toast('Plattgefusselt', 'Zurück im Lager. Der Fortschritt bleibt.', 1.5);
   saveProgress();
+  if (state.deaths === 1) klang.sprich('v_tod');
   $('death').hidden = false; if (!isTouch) $('btn-wake').focus({ preventScroll: true });
 }
 function respawn() {
@@ -4208,7 +4623,7 @@ function boomVisual(at, n, radius, size, confetti) {
   const F = weaponFx, big = THREE.MathUtils.clamp(radius * (0.75 + 0.25 * size), 0.04, 0.16);
   const c = exT.copy(at).addScaledVector(n, big * 0.22);
   sprite('flash', c, big * 0.7, big * 1.3, 0.06, { color: 0xfff0b0, op: 0.9, add: true });
-  sfx.boom(size);
+  sfx.boom(size, c.clone());
   boomLight.position.copy(at).addScaledVector(n, 0.03); F.light = boomLight.intensity = Math.max(boomLight.intensity, 0.03 * size);
   const d = activeCam.position.distanceTo(at);
   if (!reducedMotion()) boomShake = Math.min(0.03, Math.max(boomShake, 0.02 * size * THREE.MathUtils.clamp(1 - d / 0.8, 0, 1)));
@@ -4363,7 +4778,7 @@ function armBoom(b, delay) { if (!b.alive || b.armed) return; b.armed = true; bo
 function hitBoom(b, dmg) {
   if (!b.alive || b.armed) return;
   b.hp -= dmg;
-  if (b.hp <= 0) armBoom(b, 0); else sfx.hit();
+  if (b.hp <= 0) armBoom(b, 0); else sfx.hit(boomCenter(b, new THREE.Vector3()));
 }
 function detonate(b) {
   if (!b.alive) return;
@@ -4572,7 +4987,7 @@ function damageTarget(t, dmg, dir, kb) {
   if (t.boom) { hitBoom(t.boom, dmg); return false; }
   if (t.e) { hurtEnemy(t.e, dmg, 'spieler', dir.x, dir.z, kb); return t.e.hp <= 0; }
   if (t.boss) { damageBoss(t.boss, dmg); return t.boss.hp <= 0; }
-  sfx.hit(); damageNest(t.nest, dmg);
+  sfx.hit(t.pos); damageNest(t.nest, dmg);
   return t.nest.done;
 }
 const shRay = new THREE.Ray(), shN = new THREE.Vector3(), shP = new THREE.Vector3();
@@ -4633,7 +5048,7 @@ function stepShots(h) {
         else {
           s.vel.addScaledVector(shN, -2 * vn).multiplyScalar(0.7);
           if (++s.bounces > 3) { endShot(s); continue; }
-          sfx.bounce(); sparkBurst(s.pos, 4, [0x9fd0ff], 0.15, 0.0015, 0.2, {}, shN);
+          sfx.bounce(s.pos); sparkBurst(s.pos, 4, [0x9fd0ff], 0.15, 0.0015, 0.2, {}, shN);
         }
       }
     } else s.pos.addScaledVector(shRay.direction, len);
@@ -4943,6 +5358,7 @@ function recomputeChapter(announce = false) {
   for (let i = 1; i <= 3; i++) if (chapterOpen(i).length) { c = i; break; }
   if (announce && c !== state.chapter && c > state.chapter) {
     toast(`Kapitel ${c} · ${CHAPTER_TITLES[c - 1]}`, c === 2 ? `Mit dem Enterhaken (${isTouch ? 'Haken-Knopf' : 'E'}) wird das Möbelgebirge begehbar.` : `Der Gleiter trägt dich: ${isTouch ? 'Sprungknopf' : 'Leertaste'} in der Luft.`, 3.5);
+    klang.sprich('v_kap' + c);
   }
   state.chapter = c;
   if (w.objectives) activateChapter(w);
@@ -4964,6 +5380,7 @@ function completeObjective(o, silent = false) {
   if (o.type === 'fund') state.carrying = null;
   if (silent) return;
   sfx.goal();
+  if (o.type === 'werkzeug') klang.sprich(o.tool === 'hook' ? 'v_haken' : 'v_gleiter');
   if (o.type === 'splitter') addStaub(2); else if (o.type === 'nest') addStaub(3); else if (o.type === 'spiel') addStaub(2);
   if (o.type === 'splitter') { state.score += 200; toast('Glitzersplitter!', `${splitterCount().done} von ${splitterCount().total}`, 1.6); }
   else if (o.type === 'nest') { state.score += 500; toast('Nest zerstört', '', 1.6); }
@@ -5099,7 +5516,7 @@ function stepObjectives(dt) {
     if (o.type === 'splitter' || o.type === 'werkzeug' || o.type === 'fund') {
       const dy = objPc.y - (o.pos.y + (o.type === 'splitter' ? 0.0065 : 0.006));
       if (dx * dx + dy * dy + dz * dz < 0.012 * 0.012) {
-        if (o.type === 'fund') { state.carrying = o; o.mesh.visible = false; sfx.pick(); toast('Ohrstecker gefunden', 'Bring ihn zurück ins Lager. Du kannst nicht rennen.', 3); }
+        if (o.type === 'fund') { state.carrying = o; o.mesh.visible = false; sfx.pick(); klang.sprich('v_fund'); toast('Ohrstecker gefunden', 'Bring ihn zurück ins Lager. Du kannst nicht rennen.', 3); }
         else completeObjective(o);
       }
     } else if (o.type === 'leuchtfeuer') {
@@ -5130,6 +5547,7 @@ function winGame(o) {
   for (const [k, v] of rows) { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v; dl.append(dt, dd); }
   saveProgress();
   setMode('won');
+  setTimeout(() => { if (state.mode === 'won') klang.sprich('v_sieg'); }, 800);
   $('btn-again').focus({ preventScroll: true });
 }
 
@@ -6996,7 +7414,7 @@ function aiWalk(toy, tx, tz, sp, h, bvh) {
 function killEnemy(e, by) {
   state.score += e.points;
   addPuff(e.pos, e.kind === 'fussel' ? 0xb6aebf : 0xc0473d, 30, 0.0015, 0.09);
-  sfx.pop();
+  sfx.pop(e.pos);
   if (Math.random() < 0.3) spawnCrumb(e.pos.clone().add(new THREE.Vector3(0, -e.r, 0)));
   removeEnemy(e);
   addStaub(1);
@@ -7006,7 +7424,7 @@ function killEnemy(e, by) {
   }
 }
 function hurtEnemy(e, dmg, by, dirx = 0, dirz = 0, kb = 0.15) {
-  e.hp -= dmg; e.flash = 0.12; e.alarm = 6; sfx.hit();
+  e.hp -= dmg; e.flash = 0.12; e.alarm = 6; sfx.hit(e.pos);
   e.vel.x += dirx * kb; e.vel.z += dirz * kb; e.vel.y += 0.25; e.onGround = false;
   if (e.hp <= 0) killEnemy(e, by);
 }
@@ -7027,11 +7445,12 @@ function startBossWake(toy, nest) {
   toy.pending = 1.0;
   toast('Das Nest weckt den Dino!', '', 2.5);
   state.world.toyData.spark = { t: 0, from: nest.pos.clone().add(new THREE.Vector3(0, 0.012, 0)), toy };
-  sfx.roar(0.6);
+  sfx.roar(0.6, toy.body.pos);
+  klang.sprich('v_boss');
 }
 // Spieler trifft den Boss (Trefferbox aus den Kollisionskugeln)
 function damageBoss(toy, dmg) {
-  toy.hp -= dmg; toy.hitFlash = 0.12; sfx.hit();
+  toy.hp -= dmg; toy.hitFlash = 0.12; sfx.hit(toy.body.pos);
   if (toy.hp <= 0) defeatBoss(toy, 'besiegt');
 }
 function defeatBoss(toy, why) {
@@ -7042,6 +7461,7 @@ function defeatBoss(toy, why) {
   toy.tamed = true; toy.cd = 0;
   const w = state.world; w.toySave.tamed = true;
   addStaub(3);
+  klang.sprich('v_zahm');
   const t6 = w.objectives && w.objectives.find(o => o.id === 'T6');
   if (t6) completeObjective(t6);
   toast(why === 'besiegt' ? 'Knirsch besiegt und gezähmt' : 'Knirsch schläft ein', 'Für 5 Funkenstaub kannst du ihn als Begleiter wecken.', 4);
@@ -7307,7 +7727,7 @@ function stepCompanion(toy, h, bvh) {
     if (gap <= TOYC.bearReach && toy.atkCd <= 0) {
       toy.atkCd = cfg.cd; toy.swing = 0.25;
       if (tg.kind === 'enemy') hurtEnemy(tg.e, cfg.dmg, toy.id, dx / (d || 1), dz / (d || 1), 0.12);
-      else { damageNest(tg.o, 1, toy.id); sfx.hit(); }
+      else { damageNest(tg.o, 1, toy.id); sfx.hit(tg.o.pos); }
     }
   } else {
     const want = toy.following ? TOYC.bearFollow : TOYC.bearFollow + 0.04;
@@ -7324,6 +7744,7 @@ function stepBoss(toy, h, bvh) {
   toy.atkCd = Math.max(0, toy.atkCd - h);
   if (toy.wakeT > 0) { aiWalk(toy, b.pos.x, b.pos.z, 0, h, bvh); return; }
   toy.t6 += h;
+  if (toy.speed > 0.005 && (toy.stepT -= h) <= 0) { toy.stepT = toy.phaseName === 'charge' ? 0.18 : 0.34; sfx.boss_schritt(b.pos); }
   const fy = toyFootY(toy);
   const dxp = state.pos.x - b.pos.x, dzp = state.pos.z - b.pos.z, dp = Math.hypot(dxp, dzp), dyp = state.pos.y - fy;
   const sees = state.respawnT <= 0 && dp < 1.0 && Math.abs(dyp) < 0.2;
@@ -7331,13 +7752,13 @@ function stepBoss(toy, h, bvh) {
   // Biss
   if (toy.phaseName !== 'tele' && sees && dp - b.r - P.radius <= TOYC.bossReach && Math.abs(dyp) < 0.04 && toy.atkCd <= 0) {
     toy.atkCd = TOYC.bossBiteCd; toy.jaw = 1;
-    damagePlayer(TOYC.bossBite); sfx.bite();
+    damagePlayer(TOYC.bossBite); sfx.bite(b.pos);
   }
   if (toy.phaseName === 'tele') {
     toy.pt -= h; toy.angry = true;
     toy.yaw = approachAngle(toy.yaw, yawOf(dxp, dzp), 6 * h);
     aiWalk(toy, b.pos.x, b.pos.z, 0, h, bvh);
-    if (toy.pt <= 0) { toy.phaseName = 'charge'; toy.pt = 0.5; toy.dir.set(dxp, 0, dzp).normalize(); sfx.roar(1); }
+    if (toy.pt <= 0) { toy.phaseName = 'charge'; toy.pt = 0.5; toy.dir.set(dxp, 0, dzp).normalize(); sfx.roar(1, b.pos); }
     return;
   }
   if (toy.phaseName === 'charge') {
@@ -7352,7 +7773,7 @@ function stepBoss(toy, h, bvh) {
   }
   toy.angry = false;
   const leash = dn > TOYC.bossLeash - 0.1;
-  if (toy.t6 >= 6 && sees && dp < 0.8 && dn < TOYC.bossLeash - 0.25) { toy.phaseName = 'tele'; toy.pt = 0.6; sfx.roar(0.5); return; }
+  if (toy.t6 >= 6 && sees && dp < 0.8 && dn < TOYC.bossLeash - 0.25) { toy.phaseName = 'tele'; toy.pt = 0.6; sfx.roar(0.5, b.pos); return; }
   let tx = nx, tz = nz, sp = TOYC.bossSpeed;
   if (sees && !leash) { tx = state.pos.x; tz = state.pos.z; if (dp < 0.04) sp = 0.03; }
   else if (dn > 0.25) { sp = TOYC.bossSpeed * 0.8; }
@@ -7404,14 +7825,24 @@ function stepToyGoals(h) {
 }
 
 // ---------- Klänge ----------
-const engine = { o: null, g: null };
+const engine = { o: null, g: null, an: false };
+// Motor: die Schleife aus klang.js, sonst der Sägezahn. f = 55 + |Tempo| × 130
 function engineSet(on, f = 0, vol = 0) {
+  if (!on && !engine.o && !klang.loops.motor) { engine.an = false; return; }   // nichts läuft: keinen AudioContext anlegen
   const a = audio(); if (!a) return;
   try {
+    if (klang.baenke.motor) {
+      if (on && !engine.an) klang.zaehl('echt', 'motor');
+      klang.schleife('motor', on ? vol / 0.045 : 0, 0.7 + 0.9 * Math.abs(f - 55) / 130);
+      engine.an = on;
+      if (!engine.o) return;
+      on = false;   // klang.js kam während der Fahrt: Sägezahn abschalten
+    }
     if (on && !engine.o) {
+      klang.zaehl('synth', 'motor');
       engine.o = a.createOscillator(); engine.g = a.createGain();
       engine.o.type = 'sawtooth'; engine.g.gain.value = 0;
-      engine.o.connect(engine.g); engine.g.connect(masterGain); engine.o.start();
+      engine.o.connect(engine.g); engine.g.connect(klang.sfxBus); engine.o.start();
     }
     if (!engine.o) return;
     const t = a.currentTime;
@@ -7432,6 +7863,15 @@ Object.assign(sfx, {
   ring: i => blip('triangle', 600 + i * 200, 900 + i * 260, 0.2, 0.1),
   flap: () => blip('', 700, 0, 0.05, 0.03, true),
 });
+// Neue Auslöser: ohne klang.js bleibt es wie vorher (Gleiter klingt wie „pick“, Landung wie bisher, der Rest still)
+Object.assign(sfx, {
+  gleiter_auf: sfx.pick,
+  landung: () => blip('sine', 120, 60, 0.08, 0.06),
+});
+for (const k of ['schritt_teppich', 'schritt_holz', 'sprung', 'ui_klick', 'fussel_laut', 'fussel_alarm', 'boss_schritt', 'motor', 'gleiter_wind']) sfx[k] = () => { };
+// sfx.x() bleibt die einzige Schnittstelle: echter Klang, sonst je Klang der Synthesizer
+const synth = { ...sfx };
+for (const k of Object.keys(synth)) sfx[k] = (...a) => { try { if (klang.spiel(k, ...a)) return; klang.zaehl('synth', k); synth[k](...a); } catch (e) { console.warn('Ton:', k, e?.message || e); } };
 
 // ---------- Anzeige: Animation, Hinweis, Feder-Balken, Boss-Balken ----------
 const toyHud = { dirty: true, pulse: 0, boss: false, prompt: null, promptTxt: '', btn: '', staub: '', energyName: '', energyPct: -1, low: false, bossPct: -1, saveT: 0, pins: new Map() };
@@ -7523,7 +7963,7 @@ function updateToys(dt) {
     if (toy.state === 'wach' && toy.energy > 0 && toy.energy < 5) { toy.tickT -= dt; if (toy.tickT <= 0) { toy.tickT = 0.5; sfx.tick(); } }
   }
   const r = state.riding;
-  if (r && r.id === 'flitz') engineSet(true, 55 + Math.abs(r.speed) * 130, 0.025 + 0.02 * Math.abs(r.speed)); else if (engine.o) engineSet(false);
+  if (r && r.id === 'flitz') engineSet(true, 55 + Math.abs(r.speed) * 130, 0.025 + 0.02 * Math.abs(r.speed)); else engineSet(false);
   if (w.rings) w.rings.forEach((rg, i) => {
     const next = w.toyData.race.run ? w.toyData.race.idx === i : i === 0;
     rg.mesh.material.emissiveIntensity = (next ? 1.3 : 0.35) + 0.25 * Math.sin(toyAnim * 5 + i);
@@ -7617,6 +8057,7 @@ function simulate(dt) {
   state.hurtFlash = Math.max(0, state.hurtFlash - dt * 1.5);
   updateView(dt);
   updateHud();
+  klang.takt(dt);
 }
 const clock = new THREE.Clock();
 let menuT = 0;
@@ -7635,6 +8076,7 @@ function frame() {
   } else if (state.mode === 'calib') {
     orbit.update();
   }
+  if (state.mode !== 'play') klang.takt(dt);
   stepEffects(dt);
   updateFigure(dt); updateRope(); updateDust(dt);
   renderFrame(dt);
@@ -8029,6 +8471,7 @@ function sanitizeSettings(raw) {
   const num = (v, lo, hi, d) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
   out.volume = Math.round(num(o.volume, 0, 100, out.volume)); out.muted = o.muted === true;
   out.sens = num(o.sens, 0.5, 2, 1); out.touch = num(o.touch, 0.5, 2, 1); out.invertY = o.invertY === true;
+  out.music = Math.round(num(o.music, 0, 100, out.music)); out.sfx = Math.round(num(o.sfx, 0, 100, out.sfx)); out.voice = o.voice !== false;
   out.aimAssist = o.aimAssist !== false; out.autoFire = o.autoFire !== false; out.btnScale = num(o.btnScale, 0.85, 1.3, 1); out.lefty = o.lefty === true;
   return out;
 }
@@ -8037,6 +8480,9 @@ const fmtX = v => v.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumF
 function syncSettingsUI() {
   $('set-vol').value = settings.volume; $('set-vol-out').textContent = settings.muted ? 'stumm' : String(settings.volume);
   $('set-mute').checked = settings.muted;
+  $('set-mus').value = settings.music; $('set-mus-out').textContent = String(settings.music);
+  $('set-sfx').value = settings.sfx; $('set-sfx-out').textContent = String(settings.sfx);
+  $('set-voice').checked = settings.voice;
   $('set-sens').value = settings.sens; $('set-sens-out').textContent = fmtX(settings.sens);
   $('set-touch').value = settings.touch; $('set-touch-out').textContent = fmtX(settings.touch);
   $('set-invert').checked = settings.invertY;
@@ -8053,9 +8499,13 @@ function applyTouchSettings() {
 function syncViewButtons() { document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === state.view))); }
 function initSettings() {
   Object.assign(settings, sanitizeSettings(lsGet('winzling.settings')));
-  syncSettingsUI(); syncViewButtons();
+  syncSettingsUI(); syncViewButtons(); klang.regler();
   $('set-vol').addEventListener('input', e => { settings.volume = Math.round(+e.target.value); if (settings.muted && settings.volume > 0) settings.muted = false; syncSettingsUI(); applyMaster(); saveSettings(); });
   $('set-mute').addEventListener('change', e => { settings.muted = e.target.checked; syncSettingsUI(); applyMaster(); saveSettings(); });
+  $('set-mus').addEventListener('input', e => { settings.music = Math.round(+e.target.value); syncSettingsUI(); klang.regler(); saveSettings(); });
+  let probeT = 0;   // Hörprobe beim Ziehen an „Effekte“, höchstens alle 150 ms
+  $('set-sfx').addEventListener('input', e => { settings.sfx = Math.round(+e.target.value); syncSettingsUI(); audio(); klang.regler(); saveSettings(); if (performance.now() - probeT >= 150) { probeT = performance.now(); sfx.ui_klick(); } });
+  $('set-voice').addEventListener('change', e => { settings.voice = e.target.checked; klang.regler(); saveSettings(); });
   $('set-sens').addEventListener('input', e => { settings.sens = +e.target.value; syncSettingsUI(); saveSettings(); });
   $('set-touch').addEventListener('input', e => { settings.touch = +e.target.value; syncSettingsUI(); saveSettings(); });
   $('set-invert').addEventListener('change', e => { settings.invertY = e.target.checked; saveSettings(); });
@@ -8589,11 +9039,11 @@ async function buildPhotoWorld(rec) {
   const root = new THREE.Group(), solid = new THREE.Group(), deco = new THREE.Group();
   root.add(solid, deco);
   buildShell(solid, deco, W, D, H, { floor, wallMat: M(0xd9d3c4), walls, skirt, ceil });
-  let spawn = new THREE.Vector3(0, 0.01, 0.15 * D), extraUpdrafts = null, furn = null;
+  let spawn = new THREE.Vector3(0, 0.01, 0.15 * D), extraUpdrafts = null, furn = null, rugRect = null;
   if (rec.furniture) {
     // Möbel für kleine Räume verkleinern, nie vergrößern; das Regal (2 m) muss unter die Decke passen
     const s = THREE.MathUtils.clamp(Math.min(1, W / ROOM0.W, D / ROOM0.D, (H - 0.05) / 2.05), 0.45, 1);
-    buildFurniture(solid, deco, W, D, H, { scale: s, window: !imgs.front, door: !imgs.back, photo: imgs });
+    rugRect = buildFurniture(solid, deco, W, D, H, { scale: s, window: !imgs.front, door: !imgs.back, photo: imgs }).rugRect;
     spawn = new THREE.Vector3(0.1 * s, 0.01, 0.6 * s);
     furn = { W, D, s };
     // Aufwinde der Demo (Lampe, Laptop, Sonnenfleck) mit derselben Verankerung wie die Möbel
@@ -8603,7 +9053,7 @@ async function buildPhotoWorld(rec) {
   const ext = Math.max(3, 0.6 * Math.hypot(W, D));
   const sun = buildLights(deco, W, D, H, { lampY: imgs.ceil ? H - 0.55 : undefined, lampMesh: !imgs.ceil, shadowExt: ext, shadowFar: Math.max(8, 2.2 * Math.hypot(W, D, H)), ceilPower: 6 * THREE.MathUtils.clamp(Math.hypot(W, D) / Math.hypot(ROOM0.W, ROOM0.D), 0.5, 3) ** 2 });
   const inner = new THREE.Box3(new THREE.Vector3(-W / 2 + 0.08, -0.02, -D / 2 + 0.08), new THREE.Vector3(W / 2 - 0.08, H, D / 2 - 0.08));
-  return { root, collidable: solid, inner, spawn, spawnYaw: 0, name: 'Foto-Zimmer', kind: 'foto', floorY: 0, sun, photoMats, extraUpdrafts, furn, photoId: fotoIdFor(rec), photoRec: rec };
+  return { root, collidable: solid, inner, spawn, spawnYaw: 0, name: 'Foto-Zimmer', kind: 'foto', floorY: 0, sun, photoMats, extraUpdrafts, furn, rugRect, photoId: fotoIdFor(rec), photoRec: rec };
 }
 
 async function playPhotoRoom(rec) {
@@ -8775,7 +9225,7 @@ if (/[?&]debug=1/.test(location.search)) {
   };
 }
 window.__winzling = {
-  WEAPONS, switchWeapon, reload, explode, aimTargets, shots, spawnShot, stepShots, stepArsenal, stepWeaponFx, weaponFx, boomLight, FX_LIMITS, hitBoom, camKick, gun, gunModels, weaponGroup, giveWeapon, initArsenal, updateHud,
+  klang, sfx, engineSet, WEAPONS, switchWeapon, reload, explode, aimTargets, shots, spawnShot, stepShots, stepArsenal, stepWeaponFx, weaponFx, boomLight, FX_LIMITS, hitBoom, camKick, gun, gunModels, weaponGroup, giveWeapon, initArsenal, updateHud,
   get boomQueue() { return boomQueue; }, get boomShake() { return boomShake; },
   state, enemies, startDemo: () => $('btn-demo').click(), keys, P,
   stepPlayer, stepPhysics, stepEnemies, stepEnemyPhysics, simulate, findWalkable, tryFire, scene, playCam, orbitCam, calib, renderer, THREE,
@@ -8787,6 +9237,8 @@ window.__winzling = {
   buildObjectives, generateScanObjectives, SCAN_STATS, DEMO_OBJECTIVES, toggleView, spawnCrumb, setWorld, getDemoWorld, updateView, seedFrom, winGame, objectsOf: () => state.world.objectives,
 };
 
+window.__klangDa = () => klang.laden();
+klang.laden();
 showMenu('start', true);
 setView(lsGet('winzling.view') === 'tp' ? 'tp' : 'fp', false);
 setGfx(lsGet('winzling.gfx') || (isTouch ? 'schnell' : 'schoen'), false);

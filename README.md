@@ -71,7 +71,7 @@ Das Menü sieht aus wie eine Schreibtischunterlage: Start mit **Spielen**, dann 
 
 **Winzling gestalten:** Körper (Statur, Kopf, Hautton), Gesicht (Augen, Brauen, Mund, Sommersprossen, Brille, Wangenrot), Haare, Kleidung (Oberteil, Hose, Schuhe, je mit Farbfeldern und eigener Farbe) und Ausrüstung (Rucksack, Schirm, Gleitermuster, Enterhaken). Die Vorschau dreht sich per Ziehen oder Pfeiltasten; Stehen, Laufen und Gleiten zeigen Animationen. **Zufall** würfelt, **Zurücksetzen** stellt den Standard her. Der Name hat höchstens 16 Zeichen. Gespeichert wird automatisch in `winzling.avatar`; der Winzling sieht in Außenansicht, Ego-Händen, Menü und Siegerbild gleich aus.
 
-**Einstellungen** (auch im Pausenmenü): Grafikstufe, Gesamtlautstärke (null ist still, auch der Motor) mit Stumm, Mausempfindlichkeit, Y-Achse umkehren und Empfindlichkeit für Umsehen per Touch; auf Touch-Geräten zusätzlich Zielhilfe, Auto-Feuer, Linkshänder und Knopfgröße. Alles wird in `winzling.settings` gemerkt; ist der Speicher kaputt oder gesperrt, gelten die Standardwerte.
+**Einstellungen** (auch im Pausenmenü): Grafikstufe; unter „Ton“ Gesamtlautstärke (null ist still, auch der Motor), Musik (Standard 70; null hält die Musik an), Effekte (Standard 100, mit Hörprobe beim Ziehen), Erzählstimme an/aus und Stumm; Mausempfindlichkeit, Y-Achse umkehren und Empfindlichkeit für Umsehen per Touch; auf Touch-Geräten zusätzlich Zielhilfe, Auto-Feuer, Linkshänder und Knopfgröße. Alles wird in `winzling.settings` gemerkt; ist der Speicher kaputt oder gesperrt, gelten die Standardwerte.
 
 ### Ablauf
 
@@ -138,6 +138,8 @@ Hinweis: Das Skript kann auf dem Rechner, auf dem wir es geschrieben haben, nich
 
 - Das Spiel ist eine einzelne HTML-Datei: `index.html`. Die Spezifikation des Erkundungsmodus steht in `docs/SPEC-erkundung.md`.
 - Grafik mit Three.js, Kollision der Spielfigur als Kapsel gegen das gescannte Netz mit three-mesh-bvh.
+- Ton (Spezifikation: `docs/SPEC-klang.md`): Geräusche aus 2 cm Höhe, Raumklang, Musik, die zwischen Menü, Erkunden, Kampf und Sieg überblendet, und eine deutsche Erzählstimme, die jede Zeile einmal pro Sitzung sagt. Alles steckt als Base64 in `klang.js` neben `index.html`; so läuft es auch per Doppelklick (`file://`) ohne Server. Fehlt `klang.js` oder ein Klang darin, spielt der eingebaute Synthesizer. Der Ton beginnt mit der ersten Berührung oder dem ersten Klick.
+- `klang.js` bauen (Python 3, `ffmpeg`, `ffprobe`): Rohaufnahmen als `assets/audio/roh/<schlüssel>.mp3` bzw. `<schlüssel>_<n>.mp3` ablegen (Schlüssel und Varianten stehen in `assets/audio/klang.json`), dann `python3 tools/klang_bauen.py --aufbereiten` und `python3 tools/klang_bauen.py`. Lautstärken, Stimmenzahl und Abstände ändert man in `klang.json` und baut neu. `--platzhalter` erzeugt Testtöne statt Aufnahmen, `--einzeldatei [Ziel]` schreibt zusätzlich alles in eine HTML-Datei (Standard: `dist/winzling.html`). `index.html` allein, ohne `klang.js`, klingt nach Synthesizer.
 - Alles läuft lokal im Browser. Deine Fotos verlassen dein Gerät nie.
 - Nur die Bibliotheken werden von einem CDN geladen.
 
