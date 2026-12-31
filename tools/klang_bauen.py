@@ -140,6 +140,43 @@ def schleife(x, rate, laenge):
     return y
 
 
+def pegel(x):
+    """mittlerer Pegel (RMS) in dB"""
+    return 10 * math.log10(sum(v * v for v in x) / max(1, len(x)) + 1e-12)
+
+
+def musik_ebnen(x, rate):
+    """Musikschleife: ausklingendes Ende abschneiden (die Überblendung braucht volle Lautstärke) und leise Teile anheben"""
+    n = rate // 2
+    p = [pegel(x[i:i + n]) for i in range(0, len(x) - n + 1, n)]
+    mitte = sorted(p)[len(p) // 2]
+    while len(p) > 20 and max(p[-2:]) < mitte - 4:   # höchstens bis 10 s herunter
+        p.pop()
+    while len(p) > 20 and p[-1] < mitte - 4:
+        p.pop()
+    x = x[:len(p) * n]
+    voll = sorted(p)[int(len(p) * 0.75)]
+    g = [min(6.0, max(-2.0, voll - v)) for v in (sum(p[max(0, i - 3):i + 4]) / len(p[max(0, i - 3):i + 4]) for i in range(len(p)))]
+    for i in range(len(x)):                   # Verstärkung zwischen den Fenstermitten geradlinig
+        k = i / n - 0.5
+        a = min(len(g) - 1, max(0, math.floor(k)))
+        b = min(len(g) - 1, a + 1)
+        w = min(1.0, max(0.0, k - a))
+        x[i] *= 10 ** ((g[a] * (1 - w) + g[b] * w) / 20)
+    return x
+
+
+def varianten_angleichen(key, e):
+    """Varianten eines Effekts: zu laute auf 3 dB über der leisesten senken, damit Schritte und Treffer gleichmäßig klingen"""
+    kbit, rate = FORMAT['sfx']
+    alle = {name: lesen(AUDIO / f'{name}.mp3', rate) for name in dateien(key, e)}
+    p = {name: pegel(x) for name, x in alle.items()}
+    grenze = min(p.values()) + 3
+    for name, x in alle.items():
+        if p[name] > grenze:
+            schreiben(laut(x, 10 ** ((grenze - p[name]) / 20)), rate, kbit, AUDIO / f'{name}.mp3')
+
+
 def aufbereiten(roh):
     t = tabelle_lesen()
     fehlt = []
@@ -177,10 +214,14 @@ def aufbereiten(roh):
             if art == 'musik':                # nur echte Stille an Anfang und Ende
                 a, b = grenzen(x, s * 0.001)
                 y = x[a:b][:int(e['laenge'] * rate)]
+                if e.get('loop'):
+                    y = musik_ebnen(y, rate)
             else:                             # Sprache: Stille weg, nichts abschneiden
                 a, b = grenzen(x, s * 0.006)
                 y = x[max(0, a - int(0.03 * rate)):b + int(0.08 * rate)]
             schreiben(angleichen(blenden(y, rate), rate, LUFS[art]), rate, kbit, ziel)
+        if art == 'sfx' and e.get('var', 1) > 1:
+            varianten_angleichen(key, e)
         print(f'  {key}')
     tabelle_schreiben(t)
 

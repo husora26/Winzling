@@ -3130,7 +3130,7 @@ function startGame(fresh = false) {
   activeCam = playCam;
   orbit.enabled = false;
   setMode('play');
-  if (fresh) klang.sprich('v_start');
+  if (fresh || !sv?.done?.length) klang.sprich('v_start');   // auch beim allerersten Spiel
   if (sv && sv.done.length) toast(w.name, 'Fortschritt geladen. Du startest im Lager.', 3);
   else toast(w.name, 'Sammle die Glitzersplitter und zerstöre das Fusselnest.', 3.5);
 }
