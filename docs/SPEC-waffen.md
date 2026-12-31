@@ -47,6 +47,8 @@ Pause und Sicht oben Mitte, 44 px. `#hud-br` im Querformat `right: 290px; bottom
 
 **Variable Höhe, kein Doppelsprung.** Der Schuhkarton (0,12 m) ist der niedrigste Ort, der den Haken braucht. Erreichbar ist Sprunghöhe + 3 cm Kantengriff, ein Doppelsprung käme über 13 cm.
 
+> **Stand 31.12.2026, ersetzt die Zahlen unten:** Der Winzling hat eine eigene Schwerkraft (`P.rise` 6,0 beim Steigen, `P.fall` 3,2 beim Fallen, höchstens `P.fallTerminal` 0,45 m/s). Gehaltener Sprung rund 10 cm, Doppelsprung (`P.jump2`, einmal je Flug, `state.air2`) zusammen rund 17 cm. Reihenfolge in der Luft: Doppelsprung, dann Gleiter oder Schirm; im Aufwind öffnet der Gleiter sofort. Raketensprung höchstens 14 cm. Gegner, Spielsachen und Seil behalten `P.gravity`.
+
 `P.jump` 0,85 → **1,13 m/s**. Höhe v²/2g (Steigen ohne Luftwiderstand): gehalten **6,5 cm** statt 3,7 cm (Steigzeit 0,115 s), getippt etwa 2 cm, mit Kantengriff 9,5 cm (< 12 cm).
 
 - **Variabel:** Absprung setzt `state.jumpCut = true`. `Space` los und `vel.y > 0.45`: `vel.y = 0.45`, `jumpCut = false`. Auch `false` bei `vel.y ≤ 0`.

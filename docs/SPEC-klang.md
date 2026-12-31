@@ -49,6 +49,8 @@ Prompts sind englisch und beschreiben nur Quelle, Textur und Raum. Jede Datei ko
 | `motor` | Clockwork motor of a wind-up toy car running, steady fast mechanical whirr with fine gear ticking, constant speed, close, dry | 3,0, `loop: true` | 1 | `engineSet` 7408 (ersetzt den Oszillator) | 0,40 |
 | `ui_klick` | Pencil tip tapping once on a paper desk pad, soft short woody tick, close, dry | 0,5 (0,08) | 1 | neu: ein `click`-Lauscher auf `#menu`, `#pause`, `#win` für `.btn`, `.tab`, `.card` | 0,30 |
 
+**Stand 31.12.2026:** Die Schritte stammen jetzt aus je zwei langen Geh-Aufnahmen und werden mit `tools/schritte_schneiden.py` geschnitten (je 6 gleich laute Varianten, weicher Anfang, langes Ausklingen). Schrittlänge 23 mm beim Gehen und 34 mm beim Rennen, gekoppelt an das Kopfwippen; links und rechts leicht versetzt; Bett und Decke klingen wie der Teppich. Neu ist `doppelsprung`.
+
 Synthesizer bleiben (kurze Signaltöne, passen so): `empty`, `swap`, `kill`, `stall`, `sleep`, `nope`, `tick`, `hop`, `land`, `ring`, `flap`.
 
 ### 1.2 Raumklang (Schleifen, `loop: true`, nicht räumlich)
@@ -207,7 +209,7 @@ Teil B, Code:
 4. **`file://`:** Seite über `file://` geöffnet, Punkt 2 gilt, keine Netzanfrage außer dem CDN. `dist/winzling.html` allein erfüllt Punkt 2 ebenfalls.
 5. **Stimmen:** 100 Aufrufe von `sfx.klammer()` in einem Bild: höchstens 4 Stimmen dieses Schlüssels; 200 gemischte Aufrufe: `stimmen() ≤ 24`.
 6. **Tonhöhe und Varianten:** 20 Aufrufe von `schritt_holz` mit je 60 ms Abstand: `playbackRate` immer in 0,90 bis 1,10, mindestens 8 verschiedene Werte, nie zweimal dieselbe Variante hintereinander.
-7. **Schritte:** 2 s Laufen auf dem Teppich (`keys.add('KeyW')`, `simulate`): nur `schritt_teppich`, 6 bis 14 Stück; nach `wz.tp` auf den Holzboden nur `schritt_holz`; im Stand keine.
+7. **Schritte:** 2 s Laufen auf dem Teppich (`keys.add('KeyW')`, `simulate`): nur `schritt_teppich`, 5 bis 8 Stück; nach `wz.tp` auf den Holzboden nur `schritt_holz`; im Stand keine.
 8. **Raum:** `sfx.boom(1.3, pos)` 0,3 m rechts der Kamera: `pegel()` rechts mindestens 3 dB über links; dieselbe Explosion in 3 m Abstand mindestens 12 dB leiser als in 0,3 m.
 9. **Musik-Zustände:** Menü: `musik.stueck === 'menu'`. Nach `startDemo` binnen 2 s `'erkunden'`. `spawnEnemy` 0,3 m neben dem Spieler mit `alarm = 6`: binnen 1 s `'kampf'`, frühestens nach 8 s und spätestens 16 s nach Entfernen des Gegners wieder `'erkunden'`. `winGame`: `'sieg'`, nach `ended` `'menu'`.
 10. **Schleifen:** Musik: `currentTime` auf `dauer − 2` gesetzt; binnen 1 s läuft ein zweiter Kanal mit demselben Stück, während der Blende ist die Summe der Gain-Quadrate an 5 Messpunkten in 0,85 bis 1,15, danach spielt genau ein Kanal. Puffer: `raum` in einem `OfflineAudioContext` 3 Durchläufe gerendert; im 20-ms-Fenster um jede Nahtstelle liegt der RMS bei mindestens 50 % des Mittels und kein Sprung zwischen Nachbar-Samples über 0,2.

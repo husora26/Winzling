@@ -824,7 +824,7 @@ body {
           <div class="controls-list kb-only">
             <kbd>W A S D</kbd><span>Laufen</span>
             <kbd>Maus</kbd><span>Umsehen, Linksklick schießt</span>
-            <kbd>Leertaste</kbd><span>Springen. An einer Kante gedrückt halten: hochziehen. In der Luft halten: Löwenzahnschirm. Am Seil: loslassen</span>
+            <kbd>Leertaste</kbd><span>Springen. An einer Kante gedrückt halten: hochziehen. In der Luft noch einmal: Doppelsprung. Danach halten: Löwenzahnschirm oder Gleiter. Am Seil: loslassen</span>
             <kbd>E</kbd><span>Enterhaken (auch rechte Maustaste), nach dem 1. Kapitel</span>
             <kbd>Shift</kbd><span>Rennen (im Auto: Schub)</span>
             <kbd>F</kbd><span>Spielzeug wecken (kostet Funkenstaub), aufsteigen und absteigen. Flitz fährt, Hoppel springt, Flatter fliegt</span>
@@ -968,7 +968,7 @@ body {
         <button class="btn" id="btn-menu" type="button">Hauptmenü</button>
       </div>
       <div id="pause-restart-row"><button class="btn danger" id="btn-restart" type="button">Neu beginnen</button></div>
-      <p class="fine kb-only">E Haken · Leertaste Springen/Kante/Gleiter/Lösen · F Spielzeug wecken/absteigen · V Ansicht · Tab Zielwechsel · R Nachladen</p>
+      <p class="fine kb-only">E Haken · Leertaste Springen/Doppelsprung/Kante/Gleiter/Lösen · F Spielzeug wecken/absteigen · V Ansicht · Tab Zielwechsel · R Nachladen</p>
     </div>
     <div id="pause-settings" hidden>
       <div class="sheet-head"><button class="btn icon" id="pause-set-back" type="button" aria-label="Zurück">←</button><h2 id="pause-set-title" tabindex="-1">Einstellungen</h2></div>
@@ -1064,8 +1064,12 @@ const P = {
   eye: 0.0175,
   walk: 0.075,     // m/s, etwa 3,7 Körperlängen pro Sekunde
   sprint: 0.16,
-  jump: 1.13,      // m/s Absprung, gehalten ~6,5 cm Sprunghöhe (getippt weniger)
-  gravity: 9.81,
+  jump: 1.1,       // m/s Absprung, gehalten ~10 cm Sprunghöhe (getippt weniger)
+  jump2: 0.92,     // zweiter Sprung in der Luft, noch einmal ~7 cm
+  rise: 6.0,       // Schwerkraft des Winzlings beim Steigen ...
+  fall: 3.2,       // ... und beim Fallen: so klein und leicht schwebt man eher, als dass man stürzt
+  fallTerminal: 0.45,   // höchste Fallgeschwindigkeit des Winzlings
+  gravity: 9.81,   // für Seil, Gegner, Spielsachen
   terminal: 1.4,   // Luftwiderstand: kleine Körper fallen langsam
   glideTerminal: 0.11,
 };
@@ -2042,6 +2046,9 @@ function buildFurniture(solidRoot, decoRoot, W, D, H, o = {}) {
   // Lage des Teppichs für die Schrittklänge (nur gemerkt, die Geometrie bleibt)
   const ra = FURN_ANCHORS.mitte, [rx, rz] = ra.to(W, D);
   const rugRect = { x0: rx + s * (0.1 - 0.8 - ra.x), x1: rx + s * (0.1 + 0.8 - ra.x), z0: rz + s * (0.45 - 0.55 - ra.z), z1: rz + s * (0.45 + 0.55 - ra.z) };
+  // weiche Flächen für Schrittgeräusche: Matratze und die herunterhängende Decke
+  const ba = FURN_ANCHORS.bett, [bxw, bzw] = ba.to(W, D);
+  rugRect.stoff = [[-2.02, -0.98, -1.75, 0.25, 0.45], [-1.0, -0.6, -0.1, 1.0, 0.012]].map(([x0, x1, z0, z1, y]) => ({ x0: bxw + s * (x0 - ba.x), x1: bxw + s * (x1 - ba.x), z0: bzw + s * (z0 - ba.z), z1: bzw + s * (z1 - ba.z), y: y * s }));
   return { rugMat, rugRect };
 }
 
@@ -2263,8 +2270,9 @@ function stepBody(bvh, b, hd, h, term) {
     vel.y = 0;
   }
   if (!ground) {
-    vel.y -= P.gravity * h;
-    if (vel.y < 0) vel.y += P.gravity * h * Math.min(1, (vel.y / term) ** 2);   // Luftwiderstand
+    const grav = vel.y > 0 ? b.rise ?? P.gravity : b.fall ?? P.gravity;   // der Spieler fällt langsamer als alles andere
+    vel.y -= grav * h;
+    if (vel.y < 0) vel.y += grav * h * Math.min(1, (vel.y / term) ** 2);   // Luftwiderstand
     if (vel.y < -term * 1.05) vel.y += (-term - vel.y) * Math.min(1, 10 * h);
     if (vel.y < -term * 1.5) vel.y = -term * 1.5;
     moveBody(bvh, b, mvDelta.set(0, vel.y * h, 0), moveAux);
@@ -2336,7 +2344,7 @@ Object.defineProperty(state, 'ammo', { get: () => state.wp[state.weapon].ammo, s
 Object.defineProperty(state, 'mag', { get: () => WEAPONS[state.weapon].mag, enumerable: true });
 Object.defineProperty(state, 'ammoRes', { get: () => state.wp[state.weapon].res, set: v => { state.wp[state.weapon].res = v; }, enumerable: true });
 // Körper des Spielers für die Kollision: Kapsel vom Fuß (pos) aufwärts
-const playerBody = { pos: state.pos, vel: state.vel, onGround: false, r: P.radius, y0: P.radius, y1: P.height - P.radius, canStep: true, supportY: 0 };
+const playerBody = { pos: state.pos, vel: state.vel, onGround: false, r: P.radius, y0: P.radius, y1: P.height - P.radius, canStep: true, supportY: 0, rise: P.rise, fall: P.fall };
 Object.defineProperty(playerBody, 'onGround', { get: () => state.onGround, set: v => { state.onGround = v; } });
 const enemies = [];
 const crumbs = [];
@@ -2686,13 +2694,14 @@ const klang = {
   // ----- Effekte -----
   // Gibt false zurück, wenn es den Puffer nicht gibt: dann spielt der Synthesizer
   spiel(key, ...a) {
-    let pos = null, vol = 1, tempo = 1, ref = 0.15, boom = false;
+    let pos = null, vol = 1, tempo = 1, ref = 0.15, boom = false, seite = 0;
     if (key === 'boom') {
       const size = a[0] ?? 1; pos = a[1]; boom = true; ref = 0.35;
       this.absenken(size >= 1 ? 0.45 : 0.7, size >= 1 ? 0.25 : 0, size >= 1 ? 0.9 : 0.5);
       key = size < 1 ? 'boom_klein' : 'boom_gross'; vol = Math.min(1.4, 0.6 + 0.35 * size); tempo = 1.15 - 0.1 * size;
     } else if (key === 'roar') { tempo = 1.15 - 0.3 * (a[0] ?? 0.5); pos = a[1]; }
-    else if (key === 'landung') vol = klemme(-(a[0] ?? -2.5) / 2.5, 0.4, 1);
+    else if (key === 'landung') vol = klemme(-(a[0] ?? -0.45) / 0.45, 0.4, 1);
+    else if (key.startsWith('schritt_')) { vol = (a[0] ?? 1) * (0.85 + Math.random() * 0.3); seite = a[1] ?? 0; }
     else if (a[0]?.isVector3) pos = a[0];
     const b = this.baenke[key];
     if (!actx || !b?.puffer.length) return false;
@@ -2728,6 +2737,7 @@ const klang = {
         ende.connect(panner); ende = panner; knoten.push(panner);
       } else abstandGain *= 0.15 / Math.max(0.15, d);
     }
+    if (seite && actx.createStereoPanner) { const f = actx.createStereoPanner(); f.pan.value = seite; ende.connect(f); ende = f; knoten.push(f); }   // linker und rechter Fuß
     g.gain.value = b.vol * vol * abstandGain;
     ende.connect(this.einzelBus);
     const s = { key, src, g, panner };
@@ -3547,10 +3557,10 @@ function resetMovers() {
   hook.s = 'idle'; hook.cd = 0; hook.ledge = null; hook.res = null; hook.valid = false; hook.blockT = 0;
   glide.on = false; glide.stallT = 0; glide.rate = 0; glide.roll = 0;
   mantle.on = false; mantle.cd = 0;
-  state.airT = 0; state.landT = 0; noAirJump();
+  state.airT = 0; state.landT = 0; state.air2 = true; noAirJump();
 }
-// Sprungzustand: coyote = Boden ohne Sprung verlassen, jumpCut = Sprung noch kürzbar, jumpY = Absprunghöhe (Schirm), chute = neu gedrückt
-Object.assign(state, { jumpCut: false, coyote: false, chute: false, jumpY: Infinity, landT: 0 });
+// Sprungzustand: coyote = Boden ohne Sprung verlassen, jumpCut = Sprung noch kürzbar, air2 = Doppelsprung noch frei, jumpY = Absprunghöhe (Schirm), chute = neu gedrückt
+Object.assign(state, { air2: true, jumpCut: false, coyote: false, chute: false, jumpY: Infinity, landT: 0 });
 function noAirJump() { state.coyote = false; state.jumpCut = false; state.jumpY = Infinity; }
 
 // ---------- Kantengriff ----------
@@ -3840,8 +3850,8 @@ function stepPlayer(h) {
   if (state.jumpBuf > 0) { state.jumpBuf -= h; if (state.jumpBuf <= 0) state.jumpQueued = false; }
   if (mantle.on) { stepMantle(h, bvh); return; }
   if (hook.s === 'fly') { hook.flyT -= h; if (hook.flyT <= 0) attachHook(); }
-  if (hook.s === 'fest') { noAirJump(); stepHooked(h, bvh); return; }
-  if (state.onGround) { state.airT = 0; state.coyote = true; state.chute = false; state.jumpY = state.pos.y; } else state.airT += h;
+  if (hook.s === 'fest') { noAirJump(); state.air2 = true; stepHooked(h, bvh); return; }
+  if (state.onGround) { state.airT = 0; state.air2 = true; state.coyote = true; state.chute = false; state.jumpY = state.pos.y; } else state.airT += h;
 
   // Kantengriff: Sprungtaste gehalten und Bewegung zur Wand
   if ((!state.onGround || state.jumpQueued) && tryMantle(bvh)) return;
@@ -3850,6 +3860,13 @@ function stepPlayer(h) {
     state.vel.y = P.jump; state.onGround = false; state.jumpQueued = false; state.jumpBuf = 0;
     state.coyote = false; state.jumpCut = true; state.jumpY = state.pos.y; state.chute = false;
     sfx.sprung();
+  } else if (state.jumpQueued && !state.onGround && state.air2 && !glide.on && !(state.tools.glider && updraftLift(state.pos) > 0)) {
+    // Doppelsprung: einmal je Flug, danach erst Schirm oder Gleiter
+    state.vel.y = Math.max(state.vel.y, P.jump2); state.air2 = false; state.jumpQueued = false; state.jumpBuf = 0;
+    state.coyote = false; state.jumpCut = true; state.chute = false; state.gliding = false;
+    if (state.jumpY === Infinity) state.jumpY = state.pos.y;
+    addPuff(state.pos, 0xf4ecd8, 10, 0.0009, 0.05);
+    sfx.doppelsprung();
   } else if (state.jumpQueued && !state.onGround) state.chute = true;
   // Gleiter: Tipp in der Luft klappt auf und zu
   const inUp = updraftLift(state.pos) > 0;
@@ -3870,27 +3887,36 @@ function stepPlayer(h) {
   if (!keys.has('Space')) state.chute = false;
   state.gliding = !state.tools.glider && !state.onGround && keys.has('Space') && (state.vel.y < 0 || lift > 0) && (state.chute || state.pos.y < state.jumpY);
   if (state.gliding) state.chute = true;
-  if (state.gliding && lift > 0) state.vel.y = Math.max(state.vel.y, lift - P.glideTerminal + P.gravity * h);
-  const term = state.gliding ? P.glideTerminal : P.terminal;
+  if (state.gliding && lift > 0) { const v = lift - P.glideTerminal; state.vel.y = Math.max(state.vel.y, v + (v > 0 ? P.rise : P.fall) * h); }
+  const term = state.gliding ? P.glideTerminal : P.fallTerminal;
 
   hdv.set((move.x * speed * airControl + state.vel.x) * h, 0, (move.z * speed * airControl + state.vel.z) * h);
   const wasGround = state.onGround, vyBefore = state.vel.y, px = state.pos.x, pz = state.pos.z;
   stepBody(bvh, playerBody, hdv, h, term);
   schrittZaehlen(px, pz);
-  if (!wasGround && state.onGround && vyBefore < -1.0) sfx.landung(vyBefore);
-  if (!wasGround && state.onGround && vyBefore < -0.6) { addPuff(state.pos, 0xd8cfba, 8, 0.0008, 0.03); state.landT = 0.15; }
+  if (!wasGround && state.onGround && vyBefore < -0.25) sfx.landung(vyBefore);
+  if (!wasGround && state.onGround && vyBefore < -0.3) { addPuff(state.pos, 0xd8cfba, 8, 0.0008, 0.03); state.landT = 0.15; }
   state.fallSpeed = -state.vel.y;
 }
 
-// Schritte: nach 11 mm Weg am Boden (Rennen 14 mm), auf dem Teppich anders als auf Holz
+// Schritte: das Kopfwippen läuft mit dem Weg mit, der Schritt klingt am tiefsten Punkt (Gehen gut 3, Rennen knapp 5 je Sekunde)
+const SCHRITT = { gehen: 0.023, rennen: 0.034 };   // m je Schritt
 function schrittZaehlen(px, pz) {
   if (!state.onGround || !state.moving) return;
-  state.weg = (state.weg || 0) + Math.hypot(state.pos.x - px, state.pos.z - pz);
-  if (state.weg < (state.sprinting ? 0.014 : 0.011)) return;
-  state.weg = 0;
-  const p = state.pos, r = state.world.rugRect;
-  if (r && p.x >= r.x0 && p.x <= r.x1 && p.z >= r.z0 && p.z <= r.z1 && p.y - state.world.floorY < 0.008) sfx.schritt_teppich();
-  else sfx.schritt_holz();
+  const weg = Math.hypot(state.pos.x - px, state.pos.z - pz), nr = () => Math.floor((state.bob + Math.PI / 2) / (2 * Math.PI));
+  const vorher = nr();
+  state.bob += 2 * Math.PI * weg / (state.sprinting ? SCHRITT.rennen : SCHRITT.gehen);
+  if (nr() === vorher) return;
+  const stark = state.sprinting ? 1 : 0.75, seite = nr() % 2 ? 0.14 : -0.14;
+  if (weicherBoden(state.pos)) sfx.schritt_teppich(stark, seite); else sfx.schritt_holz(stark, seite);
+}
+// Teppich, Bett und herunterhängende Decke
+function weicherBoden(p) {
+  const r = state.world.rugRect;
+  if (!r) return false;
+  const in2 = q => p.x >= q.x0 && p.x <= q.x1 && p.z >= q.z0 && p.z <= q.z1;
+  if (in2(r) && p.y - state.world.floorY < 0.008) return true;
+  return (r.stoff || []).some(q => in2(q) && p.y - state.world.floorY > q.y);
 }
 
 // Landung: die Kamera sackt 1,2 mm ein und federt in 0,15 s zurück
@@ -3903,7 +3929,7 @@ function landDip(dt) {
 // Kamera, Kopfwippen, Waffe: einmal pro Bild
 const viewRay = new THREE.Ray(), camTmp = new THREE.Vector3(), camAim = new THREE.Vector3(), camDirV = new THREE.Vector3();
 function updateView(dt) {
-  if (state.onGround && state.moving) state.bob += dt * (state.sprinting ? 16 : 11); else state.bob *= 0.9;
+  if (!(state.onGround && state.moving)) state.bob *= 0.9;   // beim Gehen zählt schrittZaehlen weiter
   const bobY = state.view === 'fp' ? Math.sin(state.bob) * 0.00025 : 0;
   // Gleiter: Rollen in die Kurve, Sichtfeld wächst mit der Fahrt, Waffe nach unten
   const gl = glide.on;
@@ -4685,7 +4711,7 @@ function explode(at, { radius, dmg, kb = 0.6, self = 0.25, by = 'spieler', size 
     if (c.distanceTo(at) > radius + BOOMS[b.kind].hit || worldBetween(o, c)) continue;
     armBoom(b, rand(0.08, 0.15));
   }
-  // Spieler: wenig Schaden, dafür Schub (Raketensprung, höchstens 7,3 cm über dem letzten Boden: stapelt nicht)
+  // Spieler: wenig Schaden, dafür Schub (Raketensprung, höchstens 14 cm über dem letzten Boden: stapelt nicht)
   if (state.respawnT <= 0) {
     const c = exT.copy(state.pos); c.y += P.height / 2;
     const d = c.distanceTo(at);
@@ -4698,8 +4724,8 @@ function explode(at, { radius, dmg, kb = 0.6, self = 0.25, by = 'spieler', size 
           exD.normalize().multiplyScalar(0.8 * f * Math.min(1, Math.hypot(c.x - at.x, c.z - at.z) / 0.03));
           if (Math.hypot(exD.x, exD.z) > Math.hypot(state.vel.x, state.vel.z)) { state.vel.x = exD.x; state.vel.z = exD.z; }
         }
-        const room = Math.max(0, (state.groundY ?? state.pos.y) + 0.073 - state.pos.y);
-        const up = Math.min(1.2 * f, Math.sqrt(2 * P.gravity * room));
+        const room = Math.max(0, (state.groundY ?? state.pos.y) + 0.14 - state.pos.y);
+        const up = Math.min(1.35 * f, Math.sqrt(2 * P.rise * room));
         if (up > state.vel.y && up > 0.2) { state.vel.y = up; state.onGround = false; state.jumpCut = false; }
       }
     }
@@ -5357,7 +5383,7 @@ function recomputeChapter(announce = false) {
   let c = 3;
   for (let i = 1; i <= 3; i++) if (chapterOpen(i).length) { c = i; break; }
   if (announce && c !== state.chapter && c > state.chapter) {
-    toast(`Kapitel ${c} · ${CHAPTER_TITLES[c - 1]}`, c === 2 ? `Mit dem Enterhaken (${isTouch ? 'Haken-Knopf' : 'E'}) wird das Möbelgebirge begehbar.` : `Der Gleiter trägt dich: ${isTouch ? 'Sprungknopf' : 'Leertaste'} in der Luft.`, 3.5);
+    toast(`Kapitel ${c} · ${CHAPTER_TITLES[c - 1]}`, c === 2 ? `Mit dem Enterhaken (${isTouch ? 'Haken-Knopf' : 'E'}) wird das Möbelgebirge begehbar.` : `Der Gleiter trägt dich: nach dem Doppelsprung noch einmal ${isTouch ? 'den Sprungknopf' : 'Leertaste'}.`, 3.5);
     klang.sprich('v_kap' + c);
   }
   state.chapter = c;
@@ -5386,7 +5412,7 @@ function completeObjective(o, silent = false) {
   else if (o.type === 'nest') { state.score += 500; toast('Nest zerstört', '', 1.6); }
   else if (o.type === 'spiel') { state.score += 300; toast('Bonusziel geschafft', `${o.label} · +2 Funkenstaub`, 3); }
   else if (o.type === 'fund') { state.score += 300; toast('Ohrstecker im Lager', 'Geschafft.', 2); }
-  else if (o.type === 'werkzeug') toast(o.tool === 'hook' ? 'Enterhaken erhalten' : 'Gleiter erhalten', o.tool === 'hook' ? (isTouch ? 'Der Haken-Knopf wirft den Haken.' : 'E oder rechte Maustaste wirft den Haken.') : `${isTouch ? 'Sprungknopf' : 'Leertaste'} in der Luft klappt ihn auf und zu.`, 3.5);
+  else if (o.type === 'werkzeug') toast(o.tool === 'hook' ? 'Enterhaken erhalten' : 'Gleiter erhalten', o.tool === 'hook' ? (isTouch ? 'Der Haken-Knopf wirft den Haken.' : 'E oder rechte Maustaste wirft den Haken.') : `${isTouch ? 'Sprungknopf' : 'Leertaste'} nach dem Doppelsprung klappt ihn auf und zu.`, 3.5);
   recomputeChapter(true);
   saveProgress();
 }
@@ -5639,7 +5665,7 @@ function updateTools() {
   $('t-hook').hidden = !state.tools.hook;
   $('t-reload').hidden = !(state.ammo < state.mag);
   const air = glide.on || (!state.onGround && state.airT > 0.05 && !state.riding && !mantle.on && hook.s !== 'fest');
-  const jm = air ? (hasG ? 'glide' : 'umb') : 'jump', tj = $('t-jump');
+  const jm = air && !(state.air2 && !glide.on && !state.gliding) ? (hasG ? 'glide' : 'umb') : 'jump', tj = $('t-jump');
   if (tj.dataset.mode !== jm) { tj.dataset.mode = jm; tj.setAttribute('aria-label', jm === 'glide' ? 'Gleiter' : jm === 'umb' ? 'Schirm' : 'Sprung'); }
   $('glider-ribs').classList.toggle('show', glide.on && state.view === 'fp');
 }
@@ -6417,7 +6443,7 @@ function updateFigure(dt) {
   figure.position.copy(state.pos);
   figure.rotation.y = state.riding ? state.riding.yaw : state.yaw;
   const p = gamePose;
-  p.pitch = state.pitch; p.anchor = null; p.umbOpen = false; p.hasGlider = state.tools.glider; p.hasHook = state.tools.hook; p.hookOut = hook.s !== 'idle'; p.ride = ''; p.phaseSpeed = state.sprinting ? 14 : 10;
+  p.pitch = state.pitch; p.anchor = null; p.umbOpen = false; p.hasGlider = state.tools.glider; p.hasHook = state.tools.hook; p.hookOut = hook.s !== 'idle'; p.ride = ''; p.phaseSpeed = state.sprinting ? 14.8 : 10.2;   // ein Bein je Schrittgeräusch
   if (state.mode === 'won') p.kind = 'jubel';
   else if (state.respawnT > 0) p.kind = 'tod';
   else if (state.riding) { p.kind = 'ride'; p.ride = state.riding.id; p.bounce = state.riding.dist * 45; }
@@ -7868,7 +7894,7 @@ Object.assign(sfx, {
   gleiter_auf: sfx.pick,
   landung: () => blip('sine', 120, 60, 0.08, 0.06),
 });
-for (const k of ['schritt_teppich', 'schritt_holz', 'sprung', 'ui_klick', 'fussel_laut', 'fussel_alarm', 'boss_schritt', 'motor', 'gleiter_wind']) sfx[k] = () => { };
+for (const k of ['schritt_teppich', 'schritt_holz', 'sprung', 'doppelsprung', 'ui_klick', 'fussel_laut', 'fussel_alarm', 'boss_schritt', 'motor', 'gleiter_wind']) sfx[k] = () => { };
 // sfx.x() bleibt die einzige Schnittstelle: echter Klang, sonst je Klang der Synthesizer
 const synth = { ...sfx };
 for (const k of Object.keys(synth)) sfx[k] = (...a) => { try { if (klang.spiel(k, ...a)) return; klang.zaehl('synth', k); synth[k](...a); } catch (e) { console.warn('Ton:', k, e?.message || e); } };
