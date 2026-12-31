@@ -34,7 +34,7 @@ else:
         a = np.asarray(Image.open(q / f'{n}.png').convert('RGB')).astype(float)[..., 0] / 255; s = a.shape[0] // N
         return a.reshape(N, s, N, s).mean((1, 3))
     # je Material 4 Graufelder: Gradient x | Gradient y / Helligkeit | Rauheit (getrennt, damit WebP nichts vermischt)
-    STAERKE = {'holz': 5.0, 'teppich': 3.6, 'putz': 14.0, 'stoff': 2.4}
+    STAERKE = {'holz': 3.0, 'teppich': 3.6, 'putz': 14.0, 'stoff': 2.4}
     for a in ART:
         h, b, r = (grau(f'{a}_{k}') for k in ('hoehe', 'hell', 'rau'))
         gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * STAERKE[a]; gy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * STAERKE[a]

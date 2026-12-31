@@ -24,7 +24,7 @@ func koerper(pos: PackedVector3Array, nor: PackedVector3Array, col: PackedColorA
 	m.surface_set_material(0, mat)
 	var n := MeshInstance3D.new()
 	n.mesh = m; n.gi_mode = GeometryInstance3D.GI_MODE_STATIC
-	root3d.add_child(n)
+	root3d.add_child(n); n.owner = root3d
 
 func wand_mit_fenster(z: float, col: Color) -> void:
 	var p := PackedVector3Array(); var n := PackedVector3Array(); var c := PackedColorArray()
@@ -60,18 +60,18 @@ func run() -> void:
 			koerper(p, n, c, 0.03)
 	var sun := DirectionalLight3D.new()
 	sun.light_color = Color("ffd4a8"); sun.light_energy = 4.6 / PI; sun.shadow_enabled = true; sun.light_bake_mode = Light3D.BAKE_STATIC
-	root3d.add_child(sun)
+	root3d.add_child(sun); sun.owner = root3d
 	sun.look_at_from_position(Vector3(1.28, 2.48, -3.76), Vector3.ZERO)
 	var lampe := OmniLight3D.new()
 	lampe.light_color = Color("ffe3c4"); lampe.light_energy = 2.2 / PI; lampe.omni_range = 12.0; lampe.omni_attenuation = 2.0; lampe.light_size = 0.15; lampe.light_bake_mode = Light3D.BAKE_STATIC
 	lampe.position = Vector3(0, H - 0.35, 0)
-	root3d.add_child(lampe)
+	root3d.add_child(lampe); lampe.owner = root3d
 	var gi := LightmapGI.new()
-	gi.quality = LightmapGI.BAKE_QUALITY_MEDIUM; gi.bounces = 5; gi.max_texture_size = 4096; gi.use_denoiser = false; gi.directional = false
+	gi.quality = int(arg[3]) if arg.size() > 3 else LightmapGI.BAKE_QUALITY_MEDIUM; gi.bounces = 5; gi.max_texture_size = 4096; gi.use_denoiser = false; gi.directional = false
 	gi.generate_probes_subdiv = LightmapGI.GENERATE_PROBES_DISABLED
 	gi.environment_mode = LightmapGI.ENVIRONMENT_MODE_CUSTOM_COLOR
 	gi.environment_custom_color = Color(1.0, 0.95, 0.9); gi.environment_custom_energy = 3.5
-	root3d.add_child(gi)
+	root3d.add_child(gi); gi.owner = root3d
 	await process_frame
 	await process_frame
 	var pts := PackedVector3Array()

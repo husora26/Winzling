@@ -1207,6 +1207,88 @@ function letterTex(ch, bg) {
 // ---------------- Zimmer-Bausteine (Hülle, Möbel, Licht) ----------------
 const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0, ...o });
 
+// ---------------- Vorberechnetes Licht im Demo-Zimmer (Lichtgitter aus grafik.js, siehe tools/licht) ----------------
+// Ersetzt Hemisphären- und Umgebungslicht durch das gebackene Himmels- und Indirektlicht; Sonne und Lampen bleiben echt.
+const LV = {
+  ziel: 0.55,                                       // Helligkeit: mittlere Gitterhelligkeit (Albedo×E = Leuchtdichte), auf die die Daten skaliert werden
+  stufe: { schnell: 0.8, schoen: 1, kino: 1.3 },    // Helligkeit je Grafikstufe (das alte Aussehen war auch verschieden hell)
+  staerke: 1,                                       // Mischung 0..1 (0 = altes Aussehen)
+  ao: 0.6,                                          // Faktor auf die AO-Decals bei aktivem Gitter
+  spiegel: { voll: 0.8, min: 0.15 },                // Spiegelungen: ab voll·ziel ungedämpft, nie unter min
+  da: !!(window.GRAFIK?.licht?.gitter && window.GRAFIK.licht.licht && typeof DecompressionStream === 'function'),
+  bereit: false, mittel: 1, u: null,
+};
+if (LV.da) {
+  const leer = () => { const t = new THREE.Data3DTexture(new Uint8Array(4), 1, 1, 1); t.needsUpdate = true; return { value: t }; };
+  LV.u = {
+    uLvA: leer(), uLvB: leer(), uLvOn: { value: 0 }, uLvGain: { value: 1 }, uLvMax: { value: 1 }, uLvOff: { value: 0.025 },
+    uLvMin: { value: new THREE.Vector3() }, uLvInv: { value: new THREE.Vector3(1, 1, 1) }, uLvSp: { value: new THREE.Vector2(0.4, 0.15) },
+  };
+}
+// Deckenlampe (einziges Punktlicht mit distance 0) mit der gebackenen Sichtbarkeit verschatten
+const LV_LICHTER = LV.da ? THREE.ShaderChunk.lights_fragment_begin.replace('getPointLightInfo( pointLight, geometryPosition, directLight );',
+  '$&\n\t\tif ( pointLight.distance == 0.0 ) directLight.color *= lvLampe;') : '';
+if (LV.da && !LV_LICHTER.includes('lvLampe')) console.warn('Lichtgitter: Lampenschatten nicht einsetzbar');
+function lvPatch(sh) {
+  if (!LV.da) return;
+  Object.assign(sh.uniforms, LV.u);
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', `#include <common>
+      uniform highp sampler3D uLvA, uLvB;
+      uniform vec3 uLvMin, uLvInv;
+      uniform vec2 uLvSp;
+      uniform float uLvOn, uLvGain, uLvMax, uLvOff;`)
+    .replace('#include <lights_fragment_begin>', `
+      vec3 lvIrr = vec3(0.);
+      float lvLampe = 1., lvSpiegel = 1.;
+      if (uLvOn > 0.) {
+        vec3 lvN = normalize(normal * mat3(viewMatrix));   // Zeilenvektor × Matrix = Umkehrdrehung
+        vec3 lvUv = (cameraPosition - vViewPosition * mat3(viewMatrix) + lvN * uLvOff - uLvMin) * uLvInv;
+        vec4 lvA = texture(uLvA, lvUv);
+        vec3 lvD = texture(uLvB, lvUv).rgb * 2. - 1.;
+        vec3 lvE = lvA.rgb * lvA.rgb * (uLvMax * uLvGain * max(0., 1. + dot(lvN, lvD)));
+        lvIrr = lvE * PI;
+        lvLampe = mix(1., lvA.a, uLvOn);
+        lvSpiegel = mix(1., clamp(dot(lvE, vec3(.2126, .7152, .0722)) / uLvSp.x, uLvSp.y, 1.), uLvOn);
+      }
+      ` + LV_LICHTER)
+    .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+      if (uLvOn > 0.) {
+        irradiance = mix(irradiance, lvIrr, uLvOn);
+        #if defined( RE_IndirectSpecular )
+          iblIrradiance *= 1. - uLvOn;
+          radiance *= lvSpiegel;
+          clearcoatRadiance *= lvSpiegel;
+        #endif
+      }`);
+}
+if (LV.da) {
+  // gilt für alle Standard- und Physical-Materialien; eigene onBeforeCompile (detailMat, LOOP) rufen lvPatch selbst auf
+  THREE.MeshStandardMaterial.prototype.onBeforeCompile = function (sh) { lvPatch(sh); };
+  (async () => {
+    const d = window.GRAFIK.licht, m = d.licht, [x, y, z] = m.g, n = x * y * z;
+    const gz = Uint8Array.from(atob(d.gitter.slice(d.gitter.indexOf(',') + 1)), c => c.charCodeAt(0));
+    const roh = new Uint8Array(await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    if (roh.length !== 7 * n || !(m.mittel > 0)) throw new Error('falsche Größe ' + roh.length);
+    // 7 Ebenen (E rgb, Lampensicht, Richtung xyz), je Zeile als Differenzen längs x
+    const a = new Uint8Array(4 * n), b = new Uint8Array(4 * n).fill(255);
+    for (let k = 0; k < 7; k++) {
+      const ziel = k < 4 ? a : b, c = k % 4;
+      for (let i = 0, v = 0; i < n; i++) { v = ((i % x ? v : 0) + roh[k * n + i]) & 255; ziel[i * 4 + c] = v; }
+    }
+    for (const [name, daten] of [['uLvA', a], ['uLvB', b]]) {
+      const t = new THREE.Data3DTexture(daten, x, y, z);
+      t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
+      LV.u[name].value.dispose(); LV.u[name].value = t;
+    }
+    LV.u.uLvMin.value.fromArray(m.min);
+    LV.u.uLvInv.value.fromArray(m.max.map((v, i) => 1 / (v - m.min[i])));
+    LV.u.uLvMax.value = m.emax;
+    LV.mittel = m.mittel; LV.bereit = true;
+    applyWorldLook();
+  })().catch(err => console.warn('Lichtgitter nicht ladbar, altes Licht:', err));
+}
+
 // ---------------- Grafik-Kit (Schnittstelle, siehe docs/SPEC-grafik.md §1) ----------------
 const GFXU = { uDetail: { value: 1 } };
 let WD_Q = 1;   // 0 = Schnell (nur Helligkeit), 1 = mit Normalen und Rauheit
@@ -1335,6 +1417,29 @@ const DETAIL = {   // scale in m, amp = [Helligkeit, Normale, Rauheit], fade in 
   stoff: { scale: 0.008, amp: [0.3, 0.9, 0.1], fade: [0.25, 0.9] },
 };
 const detailMats = new Set();
+// Exportierte Texturen (grafik.js, tools/materialien) ersetzen die prozeduralen, sobald sie dekodiert sind; sonst bleibt alles beim Alten
+function ladeBild(src, fertig) {
+  const img = new Image();
+  img.onload = () => { try { fertig(img); } catch (err) { console.warn('Textur nicht nutzbar:', err); } };
+  img.onerror = () => console.warn('Textur nicht lesbar');
+  img.src = src;
+}
+// 1024²-Bild mit vier Graufeldern (Gradient x | Gradient y / Helligkeit | Rauheit) → 512² RGBA wie makeDetailTex (Bildzeile = Datenzeile)
+function detailAusBild(img) {
+  const W = img.width, N = W / 2, c = document.createElement('canvas'); c.width = c.height = W;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, W, W).data, px = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) for (let k = 0; k < 4; k++)
+    px[(y * N + x) * 4 + k] = d[((y + (k >> 1) * N) * W + x + (k & 1) * N) * 4];
+  return { data: px, width: N, height: N };
+}
+for (const [kind, src] of Object.entries(window.GRAFIK?.detail || {})) {
+  if (kind === 'dielen') ladeBild(src, img => { woodTex.dispose(); woodTex.image = img; woodTex.needsUpdate = true; });
+  else ladeBild(src, img => {
+    const bild = detailAusBild(img), t = detailTexCache[kind] ||= makeDetailTex(kind);
+    t.dispose(); t.image = bild; t.needsUpdate = true;   // gleiches Objekt: die Uniforms bleiben gültig
+  });
+}
 // Welt- bzw. UV-bezogenes Mikrodetail in ein Standardmaterial einbauen (genau zwei Programmvarianten: WD_Q 0 / 1)
 function detailMat(mat, kind, o = {}) {
   const c = { ...DETAIL[kind], ...o };
@@ -1345,6 +1450,7 @@ function detailMat(mat, kind, o = {}) {
   };
   mat.customProgramCacheKey = () => 'wd' + WD_Q;
   mat.onBeforeCompile = sh => {
+    lvPatch(sh);
     Object.assign(sh.uniforms, u);
     const varyings = 'varying vec3 vWdP;\nvarying vec3 vWdN;\n';
     sh.vertexShader = varyings + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvWdP = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWdN = normalize(mat3(modelMatrix) * objectNormal);');
@@ -1953,7 +2059,7 @@ function buildFurniture(solidRoot, decoRoot, W, D, H, o = {}) {
     const inner = atlasUV(tint(lathe([[0.001, 0.058], [0.02, 0.055], [0.047, 0.031], [0.073, -0.031], [0.081, -0.06]]), 0xfff0c4), ATLAS.weiss);
     inner.attributes.color.array.forEach((v, i, a) => { a[i] = v * 1.5; });
     put(inner, leucht, 1.38, top + 0.4, -1.5, tilt);
-    const lampLight = new THREE.PointLight(0xffd59a, 0.4, 0, 2);
+    const lampLight = new THREE.PointLight(0xffd59a, 0.4, LV.da ? 40 : 0, 2);   // 0 hat nur die Deckenlampe (Lichtgitter), 40 m wirkt gleich
     lampLight.position.set(1.36, top + 0.33, -1.47);
     deco.add(lampLight);
 
@@ -2013,7 +2119,8 @@ function buildFurniture(solidRoot, decoRoot, W, D, H, o = {}) {
     // Papierknäuel
     const paperGeo = new THREE.IcosahedronGeometry(0.035, 1);
     const pp = paperGeo.attributes.position;
-    for (let i = 0; i < pp.count; i++) { const sc = 0.8 + Math.random() * 0.35; pp.setXYZ(i, pp.getX(i) * sc, pp.getY(i) * sc, pp.getZ(i) * sc); }
+    const knick = seeded(53);   // fest, damit Kollider und gebackenes Licht zusammenpassen
+    for (let i = 0; i < pp.count; i++) { const sc = 0.8 + knick() * 0.35; pp.setXYZ(i, pp.getX(i) * sc, pp.getY(i) * sc, pp.getZ(i) * sc); }
     paperGeo.computeVertexNormals();   // nicht indiziert: flache Knickflächen
     add(paperGeo, matt, 0.9, 0.03, 0.25, { tint: 0xf1ede1 });
     add(paperGeo, matt, -0.75, 0.03, -0.2, { tint: 0xf1ede1 });
@@ -2356,7 +2463,7 @@ const gunSling = makeSling();
   gun.rotation.y = 0.06;
   gun.traverse(o => { if (o.material) o.material.depthTest = true; });
   playCam.add(gun);
-  const fill = new THREE.PointLight(0xffffff, 0.00002, 0, 2);
+  const fill = new THREE.PointLight(0xffffff, 0.00002, LV.da ? 0.5 : 0, 2);
   fill.position.set(0.002, 0.002, -0.004);
   playCam.add(fill);
 }
@@ -6706,7 +6813,10 @@ function renderStageIn(el) {
   renderer.setScissorTest(true);
   renderer.setViewport(r.left, innerHeight - r.bottom, r.width, r.height); renderer.setScissor(r.left, innerHeight - r.bottom, r.width, r.height);
   renderer.autoClear = false; renderer.clearDepth();
+  const gitter = LV.u?.uLvOn.value;
+  if (gitter) LV.u.uLvOn.value = 0;   // die Bühne steht nicht im Zimmer
   renderer.render(stage.scene, stage.cam);
+  if (gitter) LV.u.uLvOn.value = gitter;
   renderer.autoClear = true; renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight);
 }
 // Je nach Modus: Editor-Bühne, winkende Menüfigur oder jubelnde Siegesfigur
@@ -6885,7 +6995,14 @@ function applyWorldLook() {
   for (const m of w?.photoMats || []) if (m.envMap !== env) { m.envMap = env; m.envMapIntensity = 0; m.needsUpdate = true; }
   const q = level === 'schnell' ? 0 : 1;
   if (q !== WD_Q) { WD_Q = q; for (const m of detailMats) m.needsUpdate = true; }
-  aoMat.opacity = aoEdgeMat.opacity = level === 'kino' ? 0.6 : 1;   // Kino: GTAO übernimmt einen Teil
+  const gitter = demo && LV.bereit;   // Lichtgitter nur im Demo-Zimmer (nicht in Foto-Zimmern und Scans)
+  if (LV.da) {
+    LV.u.uLvOn.value = gitter ? LV.staerke : 0;
+    const ziel = LV.ziel * LV.stufe[level];
+    LV.u.uLvGain.value = ziel / LV.mittel;
+    LV.u.uLvSp.value.set(ziel * LV.spiegel.voll, LV.spiegel.min);
+  }
+  aoMat.opacity = aoEdgeMat.opacity = (level === 'kino' ? 0.6 : 1) * (gitter ? LV.ao : 1);   // Kino: GTAO übernimmt einen Teil
   updateLoops(demo ? { schnell: 0, schoen: 0.065, kino: 0.1 }[level] : 0);
   updateShaft(demo && level !== 'schnell');
   updateDustLook(demo ? { schnell: 0, schoen: 120, kino: 260 }[level] : 0);
@@ -6907,6 +7024,7 @@ function updateLoops(R) {   // R = Radius, 0 = aus
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   const mat = M(0xffffff, { roughness: 0.95, side: THREE.DoubleSide });
   mat.onBeforeCompile = sh => {
+    lvPatch(sh);
     Object.assign(sh.uniforms, LOOP.u);
     sh.vertexShader = `uniform vec2 uSnap;\nuniform float uR;\nuniform sampler2D uRug;\nvarying vec3 vLoop;\nfloat loopHash(vec2 c, float k) { return fract(sin(dot(mod(c, 251.0), vec2(12.9898, 78.233)) + k) * 43758.5453); }\n` + sh.vertexShader
       .replace('#include <beginnormal_vertex>', `
@@ -9374,7 +9492,7 @@ window.__winzling = {
   spawnEnemy, crumbs, effects, setMode, applyCalibration, touchState, marker, resolveCapsule, moveBody, playerBody, PHYS_DT, queueJump,
   foto, buildPhotoWorld, playPhotoRoom, ingestPhoto, fotoIdFor, fotoAssign, fotoAssignMany, fotoFetch, fotoStore, fotoRemove, ROOM0, getUsePL: () => !dragMode, look, clock, detectUp, detectFloorY, loadScanFile,
   TOYS, TOYC, wakeToy, sleepToy, tryWakeToy, toyAction, mount, dismount, stepToysPhysics, updateToys, toyById, toyList, toyFree, toyFootY, toySpheres, toySB, damageNest, damageBoss, addStaub, furniturePoint, toyPlanFor, makeToyMesh, toyPromptInfo, bossToy, TOY_PLACES, TOY_GOALS, RING_POS, hook, glide, mantle, HOOK, fireHook, hookTarget, releaseHook, tryMantle, findLedgeAhead, updraftLift, hasClearance, sphereFree, probeGround, resetMovers,
-  GFX, setGfx, setView, figure, fig, rope, muzzleWorld, updateFigure, updateRope, renderFrame, loadPost, startGame, completeObjective, stepObjectives, stepCrumbs, die, respawn, toLager, hitscan, destroyNest, trackList, saveProgress, loadProgress, roomIdFor,
+  LV, GFX, setGfx, setView, figure, fig, rope, muzzleWorld, updateFigure, updateRope, renderFrame, loadPost, startGame, completeObjective, stepObjectives, stepCrumbs, die, respawn, toLager, hitscan, destroyNest, trackList, saveProgress, loadProgress, roomIdFor,
   aimAssist, resetTouchInput, ui, settings, applyMaster, get masterGain() { return masterGain; }, get avatarLook() { return avatarLook; }, sanitizeLook, buildFigure, applyLook, applyLookAll, animateInst, countTris, stage, stageStep, figInst, figKick, figHit, hands, updateHands, LOOK_LISTS, LOOK_DEFAULT, PAL, SCREENS, showScreen, goUp, showMenu, confirmModal, closeModal, sanitizeSettings, edSaveNow, edRandom, menuToast, showPauseSettings, pause, resume, drawPv,
   buildObjectives, generateScanObjectives, SCAN_STATS, DEMO_OBJECTIVES, toggleView, spawnCrumb, setWorld, getDemoWorld, updateView, seedFrom, winGame, objectsOf: () => state.world.objectives,
 };

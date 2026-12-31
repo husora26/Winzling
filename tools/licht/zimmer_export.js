@@ -8,6 +8,7 @@ const srv = http.createServer((q, r) => { const f = path.join(W, q.url.split('?'
   if (M) await p.route('**/*', rt => { const u = rt.request().url(), m = u.match(/npm\/(three|three-mesh-bvh)@([\d.]+)\/(.*)/); return m ? rt.fulfill({ path: `${M}/${m[1]}-${m[2]}.tgz/package/${m[3]}`, contentType: 'text/javascript' }) : u.startsWith('http://127') ? rt.continue() : rt.abort(); });
   await p.goto(`http://127.0.0.1:${srv.address().port}/index.html?debug=1`);
   await p.waitForFunction(() => window.__winzling, null, { timeout: 60000 });
+  await p.waitForTimeout(4000);   // Dielen aus grafik.js laden asynchron, ihre Farbe zählt für den Farbabglanz
   const meshes = await p.evaluate(() => {
     const { getDemoWorld, THREE } = window.__winzling, root = getDemoWorld().root, out = [];
     root.updateWorldMatrix(true, true);
